@@ -425,6 +425,9 @@ const runRelease = async (options = {}) => {
       `Note: tag "${tag}" has not been pushed yet. Run "git push ${pushRemote} ${tag}" when ready.\n`,
     );
   }
+  stdout.write(
+    `Next step: upload "${zipFileName}" in the Chrome Web Store Developer Dashboard: https://chrome.google.com/webstore/devconsole\n`,
+  );
 
   return {
     tag,

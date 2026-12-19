@@ -219,6 +219,11 @@ test("fresh release removes stale zip, builds, zips dist, creates tag, and print
       outputText,
       /Note: tag "1\.4\.0" has not been pushed yet\. Run "git push origin 1\.4\.0" when ready\./,
     );
+    assert.ok(
+      outputText.includes(
+        'Next step: upload "dist-1.4.0.zip" in the Chrome Web Store Developer Dashboard: https://chrome.google.com/webstore/devconsole',
+      ),
+    );
 
     const zipListing = execOk("unzip", ["-l", "dist-1.4.0.zip"], repoDir);
     assert.match(zipListing, /dist\/background\.js/);
