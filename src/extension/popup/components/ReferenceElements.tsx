@@ -4,6 +4,7 @@ import type { GlucoseData } from "../../../types";
 import { CHART_STYLES } from "../config/glucoseConfig";
 import { useTheme } from "../contexts/ThemeContext";
 import { getThemeAwareChartStyles } from "../config/themeConfig";
+import { getMeasurementTimestampMs } from "../../utils/timestampUtils";
 
 type Props = {
   data: GlucoseData[];
@@ -14,6 +15,9 @@ export const ReferenceElements: React.FC<Props> = ({ data }) => {
   const themeChartStyles = getThemeAwareChartStyles(resolvedTheme);
 
   const lastDataPoint = data[data.length - 1];
+  const lastPointMs = lastDataPoint
+    ? getMeasurementTimestampMs(lastDataPoint)
+    : Date.now();
   const referenceValues = [350, 300, 250, 200, 150, 100, 50];
 
   return (
@@ -35,14 +39,13 @@ export const ReferenceElements: React.FC<Props> = ({ data }) => {
 
       {/* Vertical line separating actual from projected data */}
       <ReferenceLine
-        x={new Date(lastDataPoint?.Timestamp || Date.now()).toLocaleTimeString(
-          "en-US",
-          {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false,
-          },
-        )}
+        x={new Date(
+          Number.isFinite(lastPointMs) ? lastPointMs : Date.now(),
+        ).toLocaleTimeString("en-US", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        })}
         stroke={themeChartStyles.separatorLine.color}
         strokeDasharray={CHART_STYLES.separatorLine.strokeDasharray}
         strokeWidth={CHART_STYLES.separatorLine.strokeWidth}

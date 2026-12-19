@@ -4,6 +4,7 @@ import {
   getGlucoseColorFromConfig,
   PROJECTION_UNCERTAINTY,
 } from "../config/glucoseConfig";
+import { getMeasurementTimestampMs } from "../../utils/timestampUtils";
 
 export type GlucoseStatus = {
   status: string;
@@ -27,7 +28,7 @@ export type ProjectionPoint = {
 const sortDataByTimestamp = (data: GlucoseData[]): GlucoseData[] => {
   return [...data].sort(
     (left, right) =>
-      new Date(left.Timestamp).getTime() - new Date(right.Timestamp).getTime(),
+      getMeasurementTimestampMs(left) - getMeasurementTimestampMs(right),
   );
 };
 
@@ -37,8 +38,8 @@ const calculateDataInterval = (data: GlucoseData[]): number => {
 
   const intervals: number[] = [];
   for (let i = 1; i < data.length; i++) {
-    const currentTime = new Date(data[i].Timestamp).getTime();
-    const previousTime = new Date(data[i - 1].Timestamp).getTime();
+    const currentTime = getMeasurementTimestampMs(data[i]);
+    const previousTime = getMeasurementTimestampMs(data[i - 1]);
     intervals.push(currentTime - previousTime);
   }
 
@@ -59,12 +60,12 @@ export const calculateProjection = (
   if (sortedData.length < 3) return [];
 
   // Use last 30 minutes of data for trend analysis
-  const latestTimestamp = new Date(
-    sortedData[sortedData.length - 1].Timestamp,
-  ).getTime();
+  const latestTimestamp = getMeasurementTimestampMs(
+    sortedData[sortedData.length - 1],
+  );
   const thirtyMinutesAgo = latestTimestamp - 30 * 60 * 1000;
   const recentData = sortedData.filter(
-    (item) => new Date(item.Timestamp).getTime() >= thirtyMinutesAgo,
+    (item) => getMeasurementTimestampMs(item) >= thirtyMinutesAgo,
   );
 
   if (recentData.length < 2) return [];
@@ -73,7 +74,7 @@ export const calculateProjection = (
   const points = recentData.map((item, index) => ({
     x: index,
     y: item.Value,
-    timestamp: new Date(item.Timestamp).getTime(),
+    timestamp: getMeasurementTimestampMs(item),
   }));
 
   // Simple linear regression
@@ -124,19 +125,19 @@ export const calculateTimeAwareProjection = (
 
   // Use recent data based on data frequency (adjust analysis window)
   const analysisWindowMs = Math.max(30 * 60 * 1000, dataInterval * 6); // At least 6 data points or 30 minutes
-  const latestTimestamp = new Date(
-    sortedData[sortedData.length - 1].Timestamp,
-  ).getTime();
+  const latestTimestamp = getMeasurementTimestampMs(
+    sortedData[sortedData.length - 1],
+  );
   const analysisStartTime = latestTimestamp - analysisWindowMs;
   const recentData = sortedData.filter(
-    (item) => new Date(item.Timestamp).getTime() >= analysisStartTime,
+    (item) => getMeasurementTimestampMs(item) >= analysisStartTime,
   );
 
   if (recentData.length < 2) return [];
 
   // Use time-based regression instead of index-based
   const points = recentData.map((item) => ({
-    x: new Date(item.Timestamp).getTime(),
+    x: getMeasurementTimestampMs(item),
     y: item.Value,
   }));
 
@@ -221,18 +222,20 @@ const fillDataGaps = (
 
     // Check if there's a significant gap to the next data point
     if (i < data.length - 1) {
-      const currentTime = new Date(data[i].Timestamp).getTime();
-      const nextTime = new Date(data[i + 1].Timestamp).getTime();
+      const currentTime = getMeasurementTimestampMs(data[i]);
+      const nextTime = getMeasurementTimestampMs(data[i + 1]);
       const gap = nextTime - currentTime;
 
       // If gap is larger than expected interval, add null values to break the line
       if (gap > intervalMs * 1.5) {
         // Add a null point after current data to break the line
         const gapStartTime = currentTime + intervalMs;
+        const isoGap = new Date(gapStartTime).toISOString();
         // Create a gap marker with minimal required fields
         const gapMarker: GlucoseDataWithGap = {
           ...data[i], // Copy all fields from current data point
-          Timestamp: new Date(gapStartTime).toISOString(),
+          FactoryTimestamp: isoGap,
+          Timestamp: isoGap,
           Value: 0, // Will be set to null in chart data
           isGap: true,
         };
@@ -253,17 +256,19 @@ export const formatChartData = (data: GlucoseData[]): ChartDataPoint[] => {
   const gapFilledData = fillDataGaps(sortedData, 15);
 
   // Find the last actual data point timestamp for projection connection
-  const lastActualTimestamp = sortedData[sortedData.length - 1].Timestamp;
+  const lastActualTimeMs = getMeasurementTimestampMs(
+    sortedData[sortedData.length - 1],
+  );
 
   // Map actual data, but make the last point have both actual and projected values for smooth connection
   const actualData: ChartDataPoint[] = gapFilledData.map((item) => {
     const isGap = item.isGap;
-    const isLastOriginalPoint =
-      !isGap && item.Timestamp === lastActualTimestamp;
+    const itemTimeMs = getMeasurementTimestampMs(item);
+    const isLastOriginalPoint = !isGap && itemTimeMs === lastActualTimeMs;
 
     return {
-      time: new Date(item.Timestamp).getTime(), // Use timestamp for linear time scale
-      timeLabel: new Date(item.Timestamp).toLocaleTimeString("en-US", {
+      time: itemTimeMs, // Use timestamp for linear time scale
+      timeLabel: new Date(itemTimeMs).toLocaleTimeString("en-US", {
         hour: "2-digit",
         minute: "2-digit",
         hour12: false,

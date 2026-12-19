@@ -13,6 +13,7 @@ import { getThemeAwareChartStyles } from "../config/themeConfig";
 import { useTheme } from "../contexts/ThemeContext";
 import { formatChartData, getGlucoseColor } from "../utils/glucoseUtils";
 import type { ChartDataPoint } from "../utils/glucoseUtils";
+import { getMeasurementTimestampMs } from "../../utils/timestampUtils";
 import { ChartLegend } from "./ChartLegend";
 import { ChartLoadingStates } from "./ChartLoadingStates";
 import { ChartTitle } from "./ChartTitle";
@@ -81,9 +82,11 @@ export const GlucoseChart: React.FC<Props> = ({
       `Time span: ${timeSpanHours.toFixed(2)} hours (${new Date(minTime).toLocaleTimeString()} - ${new Date(maxTime).toLocaleTimeString()})`,
     );
     if (data.length > 0) {
-      const firstTimestamp = new Date(data[0].Timestamp).toLocaleTimeString();
+      const firstTimestamp = new Date(
+        getMeasurementTimestampMs(data[0]),
+      ).toLocaleTimeString();
       const lastTimestamp = new Date(
-        data[data.length - 1].Timestamp,
+        getMeasurementTimestampMs(data[data.length - 1]),
       ).toLocaleTimeString();
       console.log(`Original data range: ${firstTimestamp} - ${lastTimestamp}`);
     }
