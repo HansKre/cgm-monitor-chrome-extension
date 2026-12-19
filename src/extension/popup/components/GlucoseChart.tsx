@@ -333,7 +333,7 @@ export const GlucoseChart: React.FC<Props> = ({
         <ResponsiveContainer width="100%" height={280}>
           <ComposedChart
             data={chartData}
-            margin={{ top: 5, right: 20, left: 0, bottom: 5 }}
+            margin={{ top: 5, right: 20, left: 4, bottom: 5 }}
           >
             <CartesianGrid
               strokeDasharray={themeChartStyles.grid.strokeDasharray}
@@ -373,7 +373,7 @@ export const GlucoseChart: React.FC<Props> = ({
                 fill: themeColors.text.secondary,
               }}
               axisLine={{ stroke: themeChartStyles.axis.stroke }}
-              width={40}
+              width={50}
               label={{
                 value: "mg/dL",
                 angle: -90,
@@ -381,8 +381,9 @@ export const GlucoseChart: React.FC<Props> = ({
                 style: {
                   textAnchor: "middle",
                   fill: themeColors.text.secondary,
+                  fontSize: 11,
                 },
-                offset: -1,
+                offset: 6,
               }}
             />
             <Tooltip content={renderTooltip} />

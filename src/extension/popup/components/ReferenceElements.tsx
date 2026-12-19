@@ -35,7 +35,13 @@ export const ReferenceElements: React.FC<Props> = ({ data }) => {
       ))}
 
       {/* Reference area between 70 and 180 */}
-      <ReferenceArea y1={70} y2={180} fill="#4caf50" fillOpacity={0.1} />
+      <ReferenceArea
+        y1={70}
+        y2={180}
+        fill="#4caf50"
+        fillOpacity={0.1}
+        ifOverflow="hidden"
+      />
 
       {/* Vertical line separating actual from projected data */}
       <ReferenceLine
