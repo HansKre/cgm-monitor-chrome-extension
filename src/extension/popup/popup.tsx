@@ -112,6 +112,10 @@ const PopupApp: React.FC = () => {
             <GlucoseChart
               data={glucoseData.data || []}
               currentValue={glucoseData.value}
+              lastUpdate={glucoseData.lastUpdate}
+              isStale={glucoseData.isStale}
+              trendArrow={trendArrow}
+              delta={delta}
               error={error}
               loading={loading}
             />

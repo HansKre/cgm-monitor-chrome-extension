@@ -1,21 +1,36 @@
 import React from "react";
 import { useTheme } from "../contexts/ThemeContext";
 
-export const ChartTitle: React.FC = () => {
+type Props = {
+  action?: React.ReactNode;
+};
+
+export const ChartTitle: React.FC<Props> = ({ action }) => {
   const { themeColors } = useTheme();
 
   return (
-    <h3
-      data-testid="chart-title"
+    <div
+      data-testid="chart-title-row"
       style={{
-        fontSize: "18px",
-        fontWeight: "600",
-        color: themeColors.text.primary,
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
         marginBottom: "16px",
-        margin: "0 0 16px 0",
+        gap: "8px",
       }}
     >
-      Glucose Trends
-    </h3>
+      <h3
+        data-testid="chart-title"
+        style={{
+          fontSize: "18px",
+          fontWeight: "600",
+          color: themeColors.text.primary,
+          margin: 0,
+        }}
+      >
+        Glucose Trends
+      </h3>
+      {action}
+    </div>
   );
 };

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import {
   CartesianGrid,
   ComposedChart,
@@ -11,18 +11,24 @@ import type { GlucoseData } from "../../../types";
 import { Y_AXIS_CONFIG } from "../config/glucoseConfig";
 import { getThemeAwareChartStyles } from "../config/themeConfig";
 import { useTheme } from "../contexts/ThemeContext";
+import { exportChartAsPng } from "../utils/chartPngExporter";
 import { formatChartData, getGlucoseColor } from "../utils/glucoseUtils";
 import type { ChartDataPoint } from "../utils/glucoseUtils";
 import { getMeasurementTimestampMs } from "../../utils/timestampUtils";
 import { ChartLegend } from "./ChartLegend";
 import { ChartLoadingStates } from "./ChartLoadingStates";
 import { ChartTitle } from "./ChartTitle";
+import { ExportChartButton } from "./ExportChartButton";
 import { GlucoseLines } from "./GlucoseLines";
 import { ReferenceElements } from "./ReferenceElements";
 
 type Props = {
   data: GlucoseData[];
   currentValue?: number;
+  lastUpdate?: number;
+  isStale?: boolean;
+  trendArrow?: number;
+  delta?: number | null;
   error?: string | null;
   loading: boolean;
 };
@@ -30,11 +36,16 @@ type Props = {
 export const GlucoseChart: React.FC<Props> = ({
   data,
   currentValue,
+  lastUpdate,
+  isStale = false,
+  trendArrow,
+  delta = null,
   error,
   loading,
 }) => {
   const { resolvedTheme, themeColors } = useTheme();
   const themeChartStyles = getThemeAwareChartStyles(resolvedTheme);
+  const chartContainerRef = useRef<HTMLDivElement | null>(null);
 
   if (error || loading || !data || data.length === 0) {
     return (
@@ -279,6 +290,26 @@ export const GlucoseChart: React.FC<Props> = ({
     );
   };
 
+  const handleExportPng = async () => {
+    const svgCandidate = chartContainerRef.current?.querySelector(
+      "svg.recharts-surface",
+    );
+    if (!(svgCandidate instanceof SVGSVGElement)) {
+      throw new Error("Chart SVG not available for export");
+    }
+
+    await exportChartAsPng({
+      svgElement: svgCandidate,
+      data,
+      currentValue,
+      lastUpdate,
+      isStale,
+      trendArrow,
+      delta,
+      sourceTheme: resolvedTheme,
+    });
+  };
+
   return (
     <div
       data-testid="glucose-chart"
@@ -287,9 +318,10 @@ export const GlucoseChart: React.FC<Props> = ({
         padding: "0 16px 16px",
       }}
     >
-      <ChartTitle />
+      <ChartTitle action={<ExportChartButton onExport={handleExportPng} />} />
 
       <div
+        ref={chartContainerRef}
         data-testid="chart-container"
         style={{
           background: themeColors.background.primary,
