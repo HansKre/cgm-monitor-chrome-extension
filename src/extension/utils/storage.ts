@@ -1,4 +1,6 @@
 import type { GlucoseData } from "../../types";
+import { getMeasurementTimestampMs } from "./timestampUtils";
+import { getLatestReading } from "./trendUtils";
 
 export type StoredCredentials = {
   email?: string;
@@ -14,9 +16,11 @@ export type StoredData = {
   lastError?: string;
   lastErrorTime?: number;
   apiMinimumVersion?: string;
+  apiBaseUrl?: string;
 };
 
 export const STALE_THRESHOLD_MS = 6 * 60 * 1000; // 6 minutes (sensor uploads every ~5 minutes)
+export const MEASUREMENT_STALE_THRESHOLD_MS = 20 * 60 * 1000; // 20 minutes based on actual measurement time
 
 export class ChromeStorage {
   static async get<T extends keyof StoredData>(
@@ -83,8 +87,16 @@ export class ChromeStorage {
       "lastErrorTime",
     ]);
     const now = Date.now();
-    const isStale =
+    const fetchIsStale =
       !result.lastUpdate || now - result.lastUpdate > STALE_THRESHOLD_MS;
+    const latestReading = getLatestReading(result.glucoseData || []);
+    const latestMeasurementMs = latestReading
+      ? getMeasurementTimestampMs(latestReading)
+      : Number.NaN;
+    const measurementIsStale =
+      Number.isFinite(latestMeasurementMs) &&
+      now - latestMeasurementMs > MEASUREMENT_STALE_THRESHOLD_MS;
+    const isStale = fetchIsStale || measurementIsStale;
 
     return {
       value: result.lastGlucoseValue,
@@ -128,6 +140,30 @@ export class ChromeStorage {
   static async setApiMinimumVersion(version: string): Promise<void> {
     await this.set({
       apiMinimumVersion: version,
+    });
+  }
+
+  static async getApiBaseUrl(): Promise<string | undefined> {
+    const result = await this.get(["apiBaseUrl"]);
+    return result.apiBaseUrl;
+  }
+
+  static async setApiBaseUrl(url: string): Promise<void> {
+    await this.set({
+      apiBaseUrl: url,
+    });
+  }
+
+  static async clearApiBaseUrl(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      chrome.storage.local.remove(["apiBaseUrl"], () => {
+        if (chrome.runtime.lastError) {
+          console.error("Storage remove error:", chrome.runtime.lastError);
+          reject(new Error(chrome.runtime.lastError.message));
+        } else {
+          resolve();
+        }
+      });
     });
   }
 }

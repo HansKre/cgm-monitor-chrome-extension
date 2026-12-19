@@ -19,6 +19,17 @@ export type ApiResponse = {
   patientId: string;
 };
 
+export type AuthStep = {
+  type?: string;
+  componentName?: string;
+};
+
+export type ApiStatusEnvelopeData = {
+  redirect?: boolean;
+  region?: string;
+  step?: AuthStep;
+};
+
 export type LoginResponse = {
   status?: number;
   error?: { message?: string };
@@ -27,18 +38,33 @@ export type LoginResponse = {
     user?: { id?: string };
     redirect?: boolean;
     region?: string;
+    step?: AuthStep;
   };
 };
 
+export type ConnectionItem = {
+  patientId?: string;
+  glucoseMeasurement?: GlucoseData;
+  glucoseItem?: GlucoseData;
+};
+
 export type ConnectionsResponse = {
-  data?: Array<{ patientId?: string }>;
+  status?: number;
+  error?: { message?: string };
+  data?: ConnectionItem[] | ApiStatusEnvelopeData;
 };
 
 export type GraphResponse = {
+  status?: number;
+  error?: { message?: string };
   data?: {
     graphData?: GlucoseData[];
+    redirect?: boolean;
+    region?: string;
+    step?: AuthStep;
     connection?: {
       glucoseMeasurement?: GlucoseData;
+      glucoseItem?: GlucoseData;
     };
   };
 };
