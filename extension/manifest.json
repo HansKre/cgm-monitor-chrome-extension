@@ -5,11 +5,8 @@
   "description": "Real-time glucose monitoring for CGM users. Interactive charts with trend projections and dynamic browser icons.",
   "homepage_url": "https://github.com/HansKre/cgm-monitor-chrome-extension",
   "short_name": "CGM Monitor",
-  "permissions": ["storage", "activeTab", "alarms"],
-  "host_permissions": [
-    "https://api.libreview.io/*",
-    "https://*.libreview.io/*"
-  ],
+  "permissions": ["storage", "alarms"],
+  "host_permissions": ["https://*.libreview.io/*"],
   "background": {
     "service_worker": "background.js",
     "type": "module"

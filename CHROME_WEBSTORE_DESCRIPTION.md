@@ -53,7 +53,6 @@ Transform your diabetes monitoring experience today with CGM Glucose Monitor - b
 **Permissions Explanation:**
 
 - **Storage**: Securely store your CGM credentials locally
-- **ActiveTab**: Access the extension popup interface
 - **Alarms**: Enable reliable background glucose data updates
 - **Host Permissions (CGM API)**: Communicate with official CGM servers to fetch your glucose data
 
