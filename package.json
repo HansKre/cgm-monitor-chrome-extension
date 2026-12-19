@@ -13,7 +13,7 @@
     "prebuild": "pnpm run clean",
     "build": "webpack --config webpack.config.js",
     "watch": "webpack --config webpack.config.js --mode development --watch",
-    "release": "pnpm run build && zip -r dist.zip dist",
+    "release": "node scripts/release.js",
     "prepare": "husky"
   },
   "keywords": [],
