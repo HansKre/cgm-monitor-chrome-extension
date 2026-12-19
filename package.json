@@ -6,7 +6,7 @@
   "scripts": {
     "debug:graph": "node debug/graph-preview-server.js",
     "typecheck": "tsc --noEmit --project .",
-    "test": "rimraf .test-dist && tsc src/extension/utils/timestampUtils.ts src/extension/utils/trendUtils.ts src/extension/utils/libreApiResilience.ts --outDir .test-dist --module commonjs --target ES2020 --esModuleInterop --skipLibCheck && node --test tests/resilience.test.cjs tests/release.test.cjs && rimraf .test-dist",
+    "test": "rimraf .test-dist && tsc src/extension/utils/timestampUtils.ts src/extension/utils/trendUtils.ts src/extension/utils/libreApiResilience.ts src/extension/popup/utils/chartExportUtils.ts --outDir .test-dist --module commonjs --target ES2020 --esModuleInterop --skipLibCheck && node --test tests/resilience.test.cjs tests/release.test.cjs tests/chartExport.test.cjs && rimraf .test-dist",
     "lint": "eslint src/**/*.{ts,tsx}",
     "lint:fix": "eslint src/**/*.{ts,tsx} --fix",
     "clean": "rimraf dist",
