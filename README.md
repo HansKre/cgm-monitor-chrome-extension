@@ -179,16 +179,20 @@ pnpm run watch  # Builds with file watching
 
 ### Prepare extension
 
-- update version in `manifest.json`
 - run `pnpm run release`
+  - optionally prompts to bump the version in `extension/manifest.json` (`major`, `minor`, or `patch`, without auto-committing)
+  - checks remotes read-only via `git ls-remote` (aborts if the target tag is already pushed) and prompts before overwriting an unpushed local tag
+  - builds the extension, creates `dist-<version>.zip`, creates/updates the local git tag `<version>`, and prints the archive name
+- if the version was bumped, review and commit `extension/manifest.json`
+- push commits and the new tag when ready: `git push && git push origin <version>`
 
 ### Upload to Chrome Web Store
 
 - Login to [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole)
-- Click the GitHub UI Booster extension
+- Click the CGM Glucose Monitor extension
 - Go to Build > Package
 - Click "Upload new package"
-- Drag and drop the zip file into the dialog
+- Drag and drop `dist-<version>.zip` into the dialog
 - Click "Submit for review"
 
 ### Update screenshot

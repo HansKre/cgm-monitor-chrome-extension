@@ -38,6 +38,56 @@ const runGit = (rootDir, args, stdio = ["ignore", "pipe", "pipe"]) => {
   });
 };
 
+const parseBumpType = (answer) => {
+  const normalized = String(answer || "")
+    .trim()
+    .toLowerCase();
+  if (
+    normalized === "major" ||
+    normalized === "minor" ||
+    normalized === "patch"
+  ) {
+    return normalized;
+  }
+  return null;
+};
+
+const bumpSemver = (version, bumpType) => {
+  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(version || "").trim());
+  if (!match) {
+    throw new Error(
+      `Cannot bump version "${version}": expected MAJOR.MINOR.PATCH format.`,
+    );
+  }
+
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  const patch = Number(match[3]);
+
+  if (bumpType === "major") {
+    return `${major + 1}.0.0`;
+  }
+  if (bumpType === "minor") {
+    return `${major}.${minor + 1}.0`;
+  }
+  if (bumpType === "patch") {
+    return `${major}.${minor}.${patch + 1}`;
+  }
+
+  throw new Error(
+    `Invalid bump type "${bumpType}": expected "major", "minor", or "patch".`,
+  );
+};
+
+const validateTagRefFormat = (rootDir, tag) => {
+  const refCheck = runGit(rootDir, ["check-ref-format", `refs/tags/${tag}`]);
+  if (refCheck.error || refCheck.status !== 0) {
+    throw new Error(
+      `Version "${tag}" in extension/manifest.json is not a valid git tag name.`,
+    );
+  }
+};
+
 const readReleaseVersion = (rootDir) => {
   const manifestPath = path.join(rootDir, "extension", "manifest.json");
   let rawManifest;
@@ -64,17 +114,43 @@ const readReleaseVersion = (rootDir) => {
     throw new Error('Missing or invalid "version" in extension/manifest.json.');
   }
 
-  const refCheck = runGit(rootDir, [
-    "check-ref-format",
-    `refs/tags/${version}`,
-  ]);
-  if (refCheck.error || refCheck.status !== 0) {
+  validateTagRefFormat(rootDir, version);
+
+  return version;
+};
+
+const writeManifestVersion = (rootDir, nextVersion) => {
+  const manifestPath = path.join(rootDir, "extension", "manifest.json");
+  const rawManifest = fs.readFileSync(manifestPath, "utf8");
+  const versionPattern = /("version"\s*:\s*")([^"]*)(")/;
+
+  if (!versionPattern.test(rawManifest)) {
     throw new Error(
-      `Version "${version}" in extension/manifest.json is not a valid git tag name.`,
+      `Could not locate "version" field in ${manifestPath} to update.`,
     );
   }
 
-  return version;
+  const updatedManifest = rawManifest.replace(
+    versionPattern,
+    `$1${nextVersion}$3`,
+  );
+
+  let parsed;
+  try {
+    parsed = JSON.parse(updatedManifest);
+  } catch (error) {
+    throw new Error(
+      `Updated ${manifestPath} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+
+  if (parsed?.version !== nextVersion) {
+    throw new Error(
+      `Failed to verify updated version "${nextVersion}" in ${manifestPath}.`,
+    );
+  }
+
+  fs.writeFileSync(manifestPath, updatedManifest, "utf8");
 };
 
 const assertInsideGitWorkTree = (rootDir) => {
@@ -241,18 +317,46 @@ const runRelease = async (options = {}) => {
   const runBuild = options.runBuild ?? defaultRunBuild;
   const runZip = options.runZip ?? defaultRunZip;
 
-  // 1. Read & validate release version from extension/manifest.json
-  const tag = readReleaseVersion(rootDir);
-  const zipFileName = options.zipFileName ?? buildArchiveFileName(tag);
-  stdout.write(`Preparing release ${tag} (archive: ${zipFileName})\n`);
+  // 1. Read & validate current version from extension/manifest.json
+  const currentVersion = readReleaseVersion(rootDir);
 
   // 2. Verify git repository
   assertInsideGitWorkTree(rootDir);
 
-  // 3. Check remotes first so pushed tags abort immediately before prompt/build/zip
+  // 3. Optionally bump version (major / minor / patch) before checking target tag
+  let tag = currentVersion;
+  let versionBumped = false;
+  const bumpAnswer = await prompt(
+    `Current version in extension/manifest.json is "${currentVersion}". Bump version? [y/N] `,
+  );
+  if (isAffirmativeAnswer(bumpAnswer)) {
+    const majorPreview = bumpSemver(currentVersion, "major");
+    const minorPreview = bumpSemver(currentVersion, "minor");
+    const patchPreview = bumpSemver(currentVersion, "patch");
+    const typeAnswer = await prompt(
+      `Which version part to bump? [major (${majorPreview}) / minor (${minorPreview}) / patch (${patchPreview})]: `,
+    );
+    const bumpType = parseBumpType(typeAnswer);
+    if (!bumpType) {
+      throw createAbortError(
+        'Release aborted: expected "major", "minor", or "patch".',
+      );
+    }
+    tag = bumpSemver(currentVersion, bumpType);
+    validateTagRefFormat(rootDir, tag);
+    versionBumped = true;
+    stdout.write(`Selected ${bumpType} bump: ${currentVersion} -> ${tag}\n`);
+  } else {
+    stdout.write(`Keeping current version: ${tag}\n`);
+  }
+
+  const zipFileName = options.zipFileName ?? buildArchiveFileName(tag);
+  stdout.write(`Preparing release ${tag} (archive: ${zipFileName})\n`);
+
+  // 4. Check remotes first so pushed tags abort immediately before modifying manifest/build/zip
   const remotes = assertTagNotPushedToRemotes(rootDir, tag, stdout);
 
-  // 4. Check local tag and prompt if it already exists (confirmed unpushed)
+  // 5. Check local tag and prompt if it already exists (confirmed unpushed)
   let overwriteTag = false;
   if (hasLocalTag(rootDir, tag)) {
     const existingShortCommit = getShortCommit(rootDir, `refs/tags/${tag}`);
@@ -277,17 +381,25 @@ const runRelease = async (options = {}) => {
     );
   }
 
-  // 5. Build
+  // 6. Write bumped version to extension/manifest.json only after tag checks succeed (no auto-commit)
+  if (versionBumped) {
+    writeManifestVersion(rootDir, tag);
+    stdout.write(
+      `Updated extension/manifest.json version: ${currentVersion} -> ${tag}\n`,
+    );
+  }
+
+  // 7. Build
   stdout.write("Building extension (pnpm run build)...\n");
   await runBuild({ rootDir, tag, stdout });
   stdout.write("Build succeeded.\n");
 
-  // 6. Zip
+  // 8. Zip
   stdout.write(`Creating release archive "${zipFileName}" from dist/...\n`);
   await runZip({ rootDir, zipFileName, tag, stdout });
   stdout.write(`Archive created: ${zipFileName}\n`);
 
-  // 7. Create / update git tag after build & zip succeed
+  // 9. Create / update git tag after build & zip succeed
   const tagArgs = overwriteTag ? ["tag", "-f", tag] : ["tag", tag];
   const tagResult = runGit(rootDir, tagArgs);
   if (tagResult.error || tagResult.status !== 0) {
@@ -296,12 +408,17 @@ const runRelease = async (options = {}) => {
     );
   }
 
-  // 8. Print result
+  // 10. Print result
   const taggedCommit = getShortCommit(rootDir, "HEAD");
   stdout.write(
     `${overwriteTag ? "Updated" : "Created"} git tag: ${tag}${taggedCommit ? ` (${taggedCommit})` : ""}\n`,
   );
   stdout.write(`Release archive: ${zipFileName}\n`);
+  if (versionBumped) {
+    stdout.write(
+      `Note: extension/manifest.json was updated to ${tag} (not committed automatically).\n`,
+    );
+  }
   if (remotes.length > 0) {
     const pushRemote = remotes.includes("origin") ? "origin" : remotes[0];
     stdout.write(
@@ -309,7 +426,13 @@ const runRelease = async (options = {}) => {
     );
   }
 
-  return { tag, zipFileName, overwritten: overwriteTag };
+  return {
+    tag,
+    zipFileName,
+    overwritten: overwriteTag,
+    versionBumped,
+    previousVersion: currentVersion,
+  };
 };
 
 if (require.main === module) {
@@ -324,4 +447,7 @@ module.exports = {
   runRelease,
   isAffirmativeAnswer,
   buildArchiveFileName,
+  parseBumpType,
+  bumpSemver,
+  writeManifestVersion,
 };
