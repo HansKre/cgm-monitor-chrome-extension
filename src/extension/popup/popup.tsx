@@ -6,6 +6,11 @@ import { SettingsForm } from "./components/SettingsForm";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { useCredentials } from "./hooks/useCredentials";
 import { useGlucoseData } from "./hooks/useGlucoseData";
+import {
+  calculateDelta,
+  getLatestReading,
+  resolveTrendArrow,
+} from "../utils/trendUtils";
 
 type PopupTab = "graph" | "settings";
 
@@ -32,6 +37,10 @@ const PopupApp: React.FC = () => {
 
     setCurrentTab(hasStoredCredentials ? "graph" : "settings");
   }, [credentialsLoaded, currentTab, hasStoredCredentials]);
+
+  const latestReading = getLatestReading(glucoseData.data || []);
+  const trendArrow = resolveTrendArrow(latestReading, glucoseData.data || []);
+  const delta = calculateDelta(latestReading, glucoseData.data || []);
 
   const handleGraphTabClick = () => {
     if (currentTab === null) {
@@ -96,6 +105,8 @@ const PopupApp: React.FC = () => {
               isStale={glucoseData.isStale}
               lastError={glucoseData.lastError}
               isAutoHealing={isAutoHealing}
+              trendArrow={trendArrow}
+              delta={delta}
             />
 
             <GlucoseChart

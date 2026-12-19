@@ -3,11 +3,14 @@ import {
   GLUCOSE_STATUS_LABELS,
   getGlucoseZone,
 } from "../popup/config/glucoseConfig";
+import { formatDelta, getTrendArrowSymbol } from "./trendUtils";
 
 export class IconGenerator {
   static async updateBrowserIcon(
     value: number,
     isStale: boolean = false,
+    trendArrow?: number,
+    delta?: number | null,
   ): Promise<void> {
     try {
       console.log(`Generating icon for glucose value: ${value} mg/dL`);
@@ -81,14 +84,17 @@ export class IconGenerator {
         );
       }
 
-      // Update title with current value and status
+      // Update title with current value, trend arrow, delta, and status
       if (chrome.action && chrome.action.setTitle) {
-        await chrome.action.setTitle({
-          title: `Glucose: ${value} mg/dL (${status})`,
-        });
-        console.log(
-          `✓ Updated browser title: Glucose: ${value} mg/dL (${status})`,
-        );
+        const trendSuffix =
+          trendArrow !== undefined ? ` ${getTrendArrowSymbol(trendArrow)}` : "";
+        const deltaSuffix =
+          delta !== undefined && delta !== null
+            ? ` (${formatDelta(delta)})`
+            : "";
+        const title = `Glucose: ${value} mg/dL${trendSuffix}${deltaSuffix} (${status})`;
+        await chrome.action.setTitle({ title });
+        console.log(`✓ Updated browser title: ${title}`);
       }
     } catch (error) {
       console.error("Failed to update browser icon:", error);

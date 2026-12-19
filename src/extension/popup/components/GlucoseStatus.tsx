@@ -12,6 +12,8 @@ type Props = {
   isStale?: boolean;
   lastError?: string;
   isAutoHealing?: boolean;
+  trendArrow?: number;
+  delta?: number | null;
 };
 
 export const GlucoseStatus: React.FC<Props> = ({
@@ -22,6 +24,8 @@ export const GlucoseStatus: React.FC<Props> = ({
   isStale = false,
   lastError,
   isAutoHealing = false,
+  trendArrow,
+  delta = null,
 }) => {
   return (
     <div
@@ -46,7 +50,12 @@ export const GlucoseStatus: React.FC<Props> = ({
             flexDirection: "column",
           }}
         >
-          <AnimatedGlucoseValue value={value} isStale={isStale} />
+          <AnimatedGlucoseValue
+            value={value}
+            isStale={isStale}
+            trendArrow={trendArrow}
+            delta={delta}
+          />
           <LastUpdatedInfo
             lastUpdate={lastUpdate}
             isStale={isStale}
