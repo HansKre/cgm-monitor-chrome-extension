@@ -1,5 +1,14 @@
 import type { GlucoseData } from "../../../types";
-import { CHART_STYLES, GLUCOSE_COLORS } from "../config/glucoseConfig";
+import {
+  CHART_STYLES,
+  GLUCOSE_COLORS,
+  STALE_COLORS,
+  TIR_RANGE,
+  getGlucoseColor,
+  getGlucoseStatus,
+} from "../../config/glucoseConfig";
+import { getMgDl } from "../../utils/glucoseValue";
+import { formatTime24hWithSeconds } from "../../utils/formatTime";
 import { formatDelta, getTrendArrowSymbol } from "../../utils/trendUtils";
 import {
   buildExportFilename,
@@ -7,10 +16,7 @@ import {
   formatExportDateRange,
   formatExportTimestamp,
   remapDarkColorToLight,
-  TARGET_RANGE_MAX,
-  TARGET_RANGE_MIN,
 } from "./chartExportUtils";
-import { getGlucoseColor, getGlucoseStatus } from "./glucoseUtils";
 
 export type ChartExportPayload = {
   svgElement: SVGSVGElement;
@@ -192,12 +198,7 @@ const getTimeInRangeColor = (percent: number): string => {
 };
 
 const formatLastUpdated = (lastUpdate: number, isStale: boolean): string => {
-  const timeText = new Date(lastUpdate).toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
+  const timeText = formatTime24hWithSeconds(new Date(lastUpdate));
   return `Last updated: ${timeText}${isStale ? " (Stale)" : ""}`;
 };
 
@@ -240,7 +241,7 @@ const drawLegendRow = (
     { label: "Projection", kind: "dashed" as const },
     { label: "Uncertainty", kind: "band" as const },
     {
-      label: `Target ${TARGET_RANGE_MIN}–${TARGET_RANGE_MAX}`,
+      label: `Target ${TIR_RANGE.min}–${TIR_RANGE.max}`,
       kind: "target" as const,
     },
   ];
@@ -358,11 +359,14 @@ export const renderDoctorReportCanvas = async (
 
   // Subtle top accent line using current glucose status color
   const lastPoint = data[data.length - 1];
-  const displayValue = currentValue ?? lastPoint?.Value;
-  const seriesColor = getGlucoseColor(lastPoint?.Value ?? displayValue ?? 100);
+  const lastPointMgDl = lastPoint ? getMgDl(lastPoint) : undefined;
+  const displayValue = currentValue ?? lastPointMgDl;
+  const seriesColor = getGlucoseColor(lastPointMgDl ?? displayValue ?? 100);
   const statusInfo =
     displayValue !== undefined ? getGlucoseStatus(displayValue) : null;
-  const readingColor = isStale ? "#808080" : (statusInfo?.color ?? "#666666");
+  const readingColor = isStale
+    ? STALE_COLORS.background
+    : (statusInfo?.color ?? "#666666");
 
   ctx.fillStyle = isStale
     ? "#9e9e9e"
@@ -452,7 +456,7 @@ export const renderDoctorReportCanvas = async (
         color: "#1f2937",
       },
       {
-        label: `IN RANGE (${TARGET_RANGE_MIN}–${TARGET_RANGE_MAX})`,
+        label: `IN RANGE (${TIR_RANGE.min}–${TIR_RANGE.max})`,
         value: `${stats.timeInRangePercent}%`,
         color: getTimeInRangeColor(stats.timeInRangePercent),
       },

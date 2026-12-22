@@ -3,7 +3,6 @@ const fs = require("fs");
 const path = require("path");
 
 const port = Number(process.env.PORT || 4173);
-const rootDir = path.resolve(__dirname, "..");
 const debugDir = path.resolve(__dirname);
 
 const contentTypes = {
@@ -47,7 +46,10 @@ const server = http.createServer((request, response) => {
   }
 
   if (requestUrl.pathname === "/graph-data.json") {
-    sendFile(response, path.join(rootDir, "graph-data.json"));
+    sendFile(
+      response,
+      path.join(debugDir, "fixtures", "graph-data.sample.json"),
+    );
     return;
   }
 
@@ -55,6 +57,6 @@ const server = http.createServer((request, response) => {
   response.end("Not found");
 });
 
-server.listen(port, () => {
+server.listen(port, "127.0.0.1", () => {
   console.log(`Graph preview server listening on http://127.0.0.1:${port}`);
 });

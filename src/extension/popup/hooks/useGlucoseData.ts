@@ -1,14 +1,10 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import type { GlucoseData } from "../../../types";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { sendMessage } from "../../messages";
+import type { StoredGlucoseSnapshot } from "../../utils/storage";
 
-export type StoredGlucoseData = {
-  value?: number;
-  data?: GlucoseData[];
-  lastUpdate?: number;
-  lastError?: string;
-  lastErrorTime?: number;
-  isStale: boolean;
-};
+export type StoredGlucoseData = StoredGlucoseSnapshot;
+
+const REFRESH_INTERVAL_MS = 60_000;
 
 export const useGlucoseData = (currentTab: string | null) => {
   const [glucoseData, setGlucoseData] = useState<StoredGlucoseData>({
@@ -17,96 +13,70 @@ export const useGlucoseData = (currentTab: string | null) => {
   const [loading, setLoading] = useState(true);
   const [isAutoHealing, setIsAutoHealing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const autoHealInProgressRef = useRef(false);
+  // Prevents overlapping loads/updates (interval tick during an auto-heal, double clicks)
+  const requestInFlightRef = useRef(false);
+  const mountedRef = useRef(true);
 
-  const sendMessage = (
-    message: Record<string, unknown>,
-  ): Promise<{
-    success: boolean;
-    data?: StoredGlucoseData;
-    error?: string;
-  }> => {
-    return new Promise((resolve) => {
-      chrome.runtime.sendMessage(message, (response) => {
-        resolve(
-          response || {
-            success: false,
-            error: "No response from background script",
-          },
-        );
-      });
-    });
-  };
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const forceUpdate = useCallback(async (isHealing: boolean = false) => {
+    if (requestInFlightRef.current) {
+      return;
+    }
+    requestInFlightRef.current = true;
     setLoading(true);
-    if (isHealing) {
-      setIsAutoHealing(true);
+    setIsAutoHealing(isHealing);
+
+    const response = await sendMessage({ type: "FORCE_UPDATE" });
+
+    requestInFlightRef.current = false;
+    if (!mountedRef.current) {
+      return;
     }
-    try {
-      const response = await sendMessage({ type: "FORCE_UPDATE" });
-      if (response.success && response.data) {
-        // Clear lastError if we have fresh data (not stale)
-        const dataWithClearedError = {
-          ...response.data,
-          lastError: response.data.isStale
-            ? response.data.lastError
-            : undefined,
-        };
-        setGlucoseData(dataWithClearedError);
-        setError(null);
-      } else {
-        setError(response.error || "Failed to update glucose data");
-      }
-    } catch (err) {
-      console.error("Failed to force update:", err);
-      setError(
-        "Failed to update glucose data. Please check your credentials or network.",
-      );
-    } finally {
-      setLoading(false);
-      setIsAutoHealing(false);
-      autoHealInProgressRef.current = false;
+    if (response.success) {
+      setGlucoseData(response.data);
+      setError(null);
+    } else {
+      setError(response.error || "Failed to update glucose data");
     }
+    setLoading(false);
+    setIsAutoHealing(false);
   }, []);
 
   const loadGlucoseData = useCallback(async () => {
-    try {
-      const response = await sendMessage({ type: "GET_GLUCOSE_DATA" });
-      if (response.success && response.data) {
-        // Clear lastError if we have fresh data (not stale)
-        const dataWithClearedError = {
-          ...response.data,
-          lastError: response.data.isStale
-            ? response.data.lastError
-            : undefined,
-        };
-        setGlucoseData(dataWithClearedError);
-        setError(null);
-
-        // Auto-heal: If data is stale and not already updating, initiate self-healing
-        if (response.data.isStale && !autoHealInProgressRef.current) {
-          console.log(
-            "🩺 Stale data detected on popup load. Initiating auto-healing...",
-          );
-          autoHealInProgressRef.current = true;
-          forceUpdate(true);
-        }
-      } else {
-        setError(
-          "No glucose data available. Please configure your credentials in Settings.",
-        );
-      }
-    } catch (err) {
-      console.error("Failed to load glucose data:", err);
-      setError(
-        "Failed to load glucose data. Please check your internet connection.",
-      );
-    } finally {
-      if (!autoHealInProgressRef.current) {
-        setLoading(false);
-      }
+    if (requestInFlightRef.current) {
+      return;
     }
+    requestInFlightRef.current = true;
+
+    const response = await sendMessage({ type: "GET_GLUCOSE_DATA" });
+
+    requestInFlightRef.current = false;
+    if (!mountedRef.current) {
+      return;
+    }
+    if (!response.success) {
+      setError(
+        "No glucose data available. Please configure your credentials in Settings.",
+      );
+      setLoading(false);
+      return;
+    }
+
+    setGlucoseData(response.data);
+    setError(null);
+
+    if (response.data.isStale) {
+      console.log("🩺 Stale data detected. Initiating auto-healing...");
+      await forceUpdate(true);
+      return;
+    }
+    setLoading(false);
   }, [forceUpdate]);
 
   useEffect(() => {
@@ -117,14 +87,7 @@ export const useGlucoseData = (currentTab: string | null) => {
 
     setLoading(true);
     loadGlucoseData();
-
-    // Auto-refresh every minute
-    const interval = setInterval(() => {
-      if (currentTab === "graph") {
-        loadGlucoseData();
-      }
-    }, 60000);
-
+    const interval = setInterval(loadGlucoseData, REFRESH_INTERVAL_MS);
     return () => clearInterval(interval);
   }, [currentTab, loadGlucoseData]);
 

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { AnimatedCounter } from "react-animated-counter";
-import { getGlucoseStatus } from "../utils/glucoseUtils";
+import { getGlucoseStatus, STALE_COLORS } from "../../config/glucoseConfig";
+import { useTheme } from "../contexts/ThemeContext";
 import {
   formatDelta,
   getTrendArrowLabel,
@@ -20,9 +21,12 @@ export const AnimatedGlucoseValue: React.FC<Props> = ({
   trendArrow,
   delta = null,
 }) => {
+  const { themeColors } = useTheme();
   const [animationKey, setAnimationKey] = useState(0);
   const status = value ? getGlucoseStatus(value) : null;
-  const activeColor = value ? (isStale ? "#808080" : status?.color) : "#666";
+  const neutralColor = themeColors.text.secondary;
+  const statusColor = status?.color ?? neutralColor;
+  const activeColor = isStale ? STALE_COLORS.background : statusColor;
 
   const handleDigitsClick = () => {
     setAnimationKey((prev) => prev + 1);
@@ -49,9 +53,9 @@ export const AnimatedGlucoseValue: React.FC<Props> = ({
           value={value}
           fontSize="52px"
           decimalPrecision={0}
-          color={isStale ? "#808080" : status?.color || "#666"}
-          incrementColor={status?.color || "#666"}
-          decrementColor={status?.color || "#666"}
+          color={activeColor}
+          incrementColor={statusColor}
+          decrementColor={statusColor}
           containerStyles={{
             fontFamily: "monospace",
           }}

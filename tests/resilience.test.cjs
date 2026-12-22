@@ -6,7 +6,15 @@ const fs = require("node:fs");
 const resolveCompiled = (fileName) => {
   const candidates = [
     path.join(__dirname, "..", ".test-dist", "extension", "utils", fileName),
-    path.join(__dirname, "..", ".test-dist", "src", "extension", "utils", fileName),
+    path.join(
+      __dirname,
+      "..",
+      ".test-dist",
+      "src",
+      "extension",
+      "utils",
+      fileName,
+    ),
     path.join(__dirname, "..", ".test-dist", fileName),
   ];
   for (const candidate of candidates) {
@@ -17,10 +25,8 @@ const resolveCompiled = (fileName) => {
   throw new Error(`Could not locate compiled module ${fileName}`);
 };
 
-const {
-  parseLibreTimestamp,
-  getMeasurementTimestampMs,
-} = resolveCompiled("timestampUtils.js");
+const { parseLibreTimestamp, getMeasurementTimestampMs } =
+  resolveCompiled("timestampUtils.js");
 const {
   getTrendArrowSymbol,
   calculateDelta,
@@ -29,10 +35,9 @@ const {
   resolveTrendArrow,
   getLatestReading,
 } = resolveCompiled("trendUtils.js");
-const {
-  inspectApiStatusEnvelope,
-  buildNoMeasurementDetail,
-} = resolveCompiled("libreApiResilience.js");
+const { inspectApiStatusEnvelope, buildNoMeasurementDetail } = resolveCompiled(
+  "libreApiResilience.js",
+);
 
 const makeReading = (overrides = {}) => ({
   FactoryTimestamp: "12/19/2026 11:30:00 AM",
@@ -172,10 +177,7 @@ test("trend arrows, delta calculation, and formatting follow Abbott definitions"
   assert.equal(calculateTrendArrowFromHistory(falling, [base]), 2);
   assert.equal(calculateTrendArrowFromHistory(fallingFast, [base]), 1);
   assert.equal(resolveTrendArrow(rising, [base]), 4);
-  assert.equal(
-    resolveTrendArrow({ ...rising, TrendArrow: 5 }, [base]),
-    5,
-  );
+  assert.equal(resolveTrendArrow({ ...rising, TrendArrow: 5 }, [base]), 5);
 
   assert.equal(calculateDelta(rising, [base]), 20);
   assert.equal(formatDelta(20), "+20");

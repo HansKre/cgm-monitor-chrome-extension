@@ -1,11 +1,27 @@
 import {
   GLUCOSE_COLORS,
   GLUCOSE_STATUS_LABELS,
+  GLUCOSE_TEXT_COLORS,
+  STALE_COLORS,
   getGlucoseZone,
-} from "../popup/config/glucoseConfig";
+} from "../config/glucoseConfig";
+
+const DEFAULT_ICON_PATHS = {
+  16: "icons/icon16.png",
+  32: "icons/icon32.png",
+  48: "icons/icon48.png",
+  128: "icons/icon128.png",
+};
+const DEFAULT_TITLE = "CGM Glucose Monitor - Setup Required";
 import { formatDelta, getTrendArrowSymbol } from "./trendUtils";
 
 export class IconGenerator {
+  /** Restores the static extension icon and title (no glucose shown). */
+  static async resetIcon(): Promise<void> {
+    await chrome.action?.setIcon?.({ path: DEFAULT_ICON_PATHS });
+    await chrome.action?.setTitle?.({ title: DEFAULT_TITLE });
+  }
+
   static async updateBrowserIcon(
     value: number,
     isStale: boolean = false,
@@ -32,13 +48,13 @@ export class IconGenerator {
       let status: string;
 
       if (isStale) {
-        bgColor = "#808080"; // Gray background for stale data
-        textColor = "#FFFFFF"; // White text on gray
+        bgColor = STALE_COLORS.background;
+        textColor = STALE_COLORS.text;
         status = "Data Stale";
       } else {
         const glucoseZone = getGlucoseZone(value);
         bgColor = GLUCOSE_COLORS[glucoseZone];
-        textColor = glucoseZone === "ELEVATED" ? "#000000" : "#FFFFFF"; // Black text on orange for better visibility
+        textColor = GLUCOSE_TEXT_COLORS[glucoseZone];
         status = GLUCOSE_STATUS_LABELS[glucoseZone];
       }
 

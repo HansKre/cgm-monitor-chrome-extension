@@ -1,23 +1,15 @@
 import type { GlucoseData } from "../../../types";
 import {
-  getGlucoseStatusFromConfig,
-  getGlucoseColorFromConfig,
+  getGlucoseColor,
+  PROJECTION_BOUNDS,
   PROJECTION_UNCERTAINTY,
-} from "../config/glucoseConfig";
+} from "../../config/glucoseConfig";
 import { getMeasurementTimestampMs } from "../../utils/timestampUtils";
+import { getMgDl } from "../../utils/glucoseValue";
+import { formatTime24h } from "../../utils/formatTime";
 
-export type GlucoseStatus = {
-  status: string;
-  color: string;
-};
-
-export const getGlucoseStatus = (value: number): GlucoseStatus => {
-  return getGlucoseStatusFromConfig(value);
-};
-
-export const getGlucoseColor = (value: number): string => {
-  return getGlucoseColorFromConfig(value);
-};
+const clampProjection = (value: number): number =>
+  Math.max(PROJECTION_BOUNDS.min, Math.min(PROJECTION_BOUNDS.max, value));
 
 export type ProjectionPoint = {
   timestamp: number;
@@ -51,66 +43,6 @@ const calculateDataInterval = (data: GlucoseData[]): number => {
     : intervals[midIndex];
 };
 
-export const calculateProjection = (
-  data: GlucoseData[],
-  minutesAhead: number = 60,
-): ProjectionPoint[] => {
-  const sortedData = sortDataByTimestamp(data);
-
-  if (sortedData.length < 3) return [];
-
-  // Use last 30 minutes of data for trend analysis
-  const latestTimestamp = getMeasurementTimestampMs(
-    sortedData[sortedData.length - 1],
-  );
-  const thirtyMinutesAgo = latestTimestamp - 30 * 60 * 1000;
-  const recentData = sortedData.filter(
-    (item) => getMeasurementTimestampMs(item) >= thirtyMinutesAgo,
-  );
-
-  if (recentData.length < 2) return [];
-
-  // Calculate trend using linear regression on recent data
-  const points = recentData.map((item, index) => ({
-    x: index,
-    y: item.Value,
-    timestamp: getMeasurementTimestampMs(item),
-  }));
-
-  // Simple linear regression
-  const n = points.length;
-  const sumX = points.reduce((sum, p) => sum + p.x, 0);
-  const sumY = points.reduce((sum, p) => sum + p.y, 0);
-  const sumXY = points.reduce((sum, p) => sum + p.x * p.y, 0);
-  const sumXX = points.reduce((sum, p) => sum + p.x * p.x, 0);
-
-  const slope = (n * sumXY - sumX * sumY) / (n * sumXX - sumX * sumX);
-  const intercept = (sumY - slope * sumX) / n;
-
-  // Generate projection points
-  const projectionPoints: ProjectionPoint[] = [];
-  const lastTimestamp = latestTimestamp;
-  const projectionInterval = 5 * 60 * 1000; // 5 minute intervals
-  const projectionCount = minutesAhead / 5;
-
-  for (let i = 1; i <= projectionCount; i++) {
-    const futureTimestamp = lastTimestamp + i * projectionInterval;
-    const futureX = n + i;
-    let projectedValue = slope * futureX + intercept;
-
-    // Add some bounds to prevent unrealistic projections and round to integer
-    projectedValue = Math.round(Math.max(0, Math.min(400, projectedValue)));
-
-    projectionPoints.push({
-      timestamp: futureTimestamp,
-      value: projectedValue,
-      isProjected: true,
-    });
-  }
-
-  return projectionPoints;
-};
-
 // Time-interval aware projection algorithm
 export const calculateTimeAwareProjection = (
   data: GlucoseData[],
@@ -138,7 +70,7 @@ export const calculateTimeAwareProjection = (
   // Use time-based regression instead of index-based
   const points = recentData.map((item) => ({
     x: getMeasurementTimestampMs(item),
-    y: item.Value,
+    y: getMgDl(item),
   }));
 
   // Normalize time to prevent numerical issues
@@ -155,7 +87,9 @@ export const calculateTimeAwareProjection = (
   const sumXY = normalizedPoints.reduce((sum, p) => sum + p.x * p.y, 0);
   const sumXX = normalizedPoints.reduce((sum, p) => sum + p.x * p.x, 0);
 
-  const slope = (n * sumXY - sumX * sumY) / (n * sumXX - sumX * sumX);
+  const denominator = n * sumXX - sumX * sumX;
+  // All x equal (duplicate timestamps) → no trend can be derived
+  const slope = denominator === 0 ? 0 : (n * sumXY - sumX * sumY) / denominator;
   const intercept = (sumY - slope * sumX) / n;
 
   // Generate projection points respecting the historic data interval
@@ -177,7 +111,7 @@ export const calculateTimeAwareProjection = (
     let projectedValue = slope * futureMinutes + intercept;
 
     // Add some bounds to prevent unrealistic projections and round to integer
-    projectedValue = Math.round(Math.max(0, Math.min(400, projectedValue)));
+    projectedValue = Math.round(clampProjection(projectedValue));
 
     projectionPoints.push({
       timestamp: futureTimestamp,
@@ -265,22 +199,19 @@ export const formatChartData = (data: GlucoseData[]): ChartDataPoint[] => {
     const isGap = item.isGap;
     const itemTimeMs = getMeasurementTimestampMs(item);
     const isLastOriginalPoint = !isGap && itemTimeMs === lastActualTimeMs;
+    const mgDl = getMgDl(item);
 
     return {
       time: itemTimeMs, // Use timestamp for linear time scale
-      timeLabel: new Date(itemTimeMs).toLocaleTimeString("en-US", {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      }),
-      value: isGap ? null : item.Value,
+      timeLabel: formatTime24h(new Date(itemTimeMs)),
+      value: isGap ? null : mgDl,
       // Add projected values to last actual data point to ensure smooth connection
-      timeAwareProjectedValue: isLastOriginalPoint ? item.Value : null,
-      projectionLowerBound: isLastOriginalPoint ? item.Value : null,
-      projectionUpperBound: isLastOriginalPoint ? item.Value : null,
-      projectionBand: isLastOriginalPoint ? [item.Value, item.Value] : null,
+      timeAwareProjectedValue: isLastOriginalPoint ? mgDl : null,
+      projectionLowerBound: isLastOriginalPoint ? mgDl : null,
+      projectionUpperBound: isLastOriginalPoint ? mgDl : null,
+      projectionBand: isLastOriginalPoint ? [mgDl, mgDl] : null,
       timestamp: item.Timestamp,
-      color: isGap ? "#000000" : getGlucoseColor(item.Value),
+      color: isGap ? "#000000" : getGlucoseColor(mgDl),
       isProjected: false,
     };
   });
@@ -293,16 +224,12 @@ export const formatChartData = (data: GlucoseData[]): ChartDataPoint[] => {
       const uncertainty =
         PROJECTION_UNCERTAINTY.base +
         PROJECTION_UNCERTAINTY.stepPerInterval * i;
-      const upperBound = Math.min(400, proj.value + uncertainty);
-      const lowerBound = Math.max(0, proj.value - uncertainty);
+      const upperBound = clampProjection(proj.value + uncertainty);
+      const lowerBound = clampProjection(proj.value - uncertainty);
 
       return {
         time: proj.timestamp,
-        timeLabel: new Date(proj.timestamp).toLocaleTimeString("en-US", {
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: false,
-        }),
+        timeLabel: formatTime24h(new Date(proj.timestamp)),
         value: null,
         timeAwareProjectedValue: proj.value,
         projectionLowerBound: lowerBound,

@@ -61,8 +61,9 @@ export const ThemeProvider: React.FC<Props> = ({ children }) => {
     const loadThemePreference = async () => {
       try {
         const result = await ChromeStorage.get(["theme"]);
+        // ChromeStorage.get validates `theme` against the Theme union
         if (result.theme) {
-          setThemeState(result.theme as Theme);
+          setThemeState(result.theme);
         }
       } catch (error) {
         console.error("Failed to load theme preference:", error);

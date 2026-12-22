@@ -1,10 +1,19 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { sendMessage } from "../../messages";
+import type { Credentials } from "../../messages";
 
-type Credentials = {
-  email: string;
-  password: string;
+export type SaveMessage = {
+  text: string;
+  type: "success" | "error";
 };
 
+const SAVE_MESSAGE_DURATION_MS = 5000;
+
+/**
+ * Credential form state. The stored password never reaches the popup: the
+ * background only reports whether credentials exist and the stored email.
+ * Entered passwords are sent to the background once on save.
+ */
 export const useCredentials = () => {
   const [credentials, setCredentials] = useState<Credentials>({
     email: "",
@@ -13,41 +22,51 @@ export const useCredentials = () => {
   const [credentialsLoaded, setCredentialsLoaded] = useState(false);
   const [hasStoredCredentials, setHasStoredCredentials] = useState(false);
   const [isSavingCredentials, setIsSavingCredentials] = useState(false);
-  const [saveMessage, setSaveMessage] = useState<{
-    text: string;
-    type: "success" | "error";
-  } | null>(null);
+  const [saveMessage, setSaveMessage] = useState<SaveMessage | null>(null);
+  const messageTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
 
-  const sendMessage = (
-    message: Record<string, unknown>,
-  ): Promise<{ success: boolean; error?: string }> => {
-    return new Promise((resolve) => {
-      chrome.runtime.sendMessage(message, (response) => {
-        resolve(
-          response || {
-            success: false,
-            error: "No response from background script",
-          },
-        );
-      });
-    });
-  };
-
-  const loadCredentials = async () => {
-    try {
-      const result = await chrome.storage.sync.get(["credentials"]);
-      const storedCredentials = (result.credentials ||
-        {}) as Partial<Credentials>;
-      setHasStoredCredentials(
-        Boolean(storedCredentials.email && storedCredentials.password),
-      );
-      setCredentials({ email: storedCredentials.email ?? "", password: "" });
-    } catch (err) {
-      console.error("Failed to load credentials:", err);
-    } finally {
-      setCredentialsLoaded(true);
+  const showMessage = useCallback((message: SaveMessage) => {
+    if (!mountedRef.current) {
+      return;
     }
-  };
+    setSaveMessage(message);
+    if (messageTimerRef.current) {
+      clearTimeout(messageTimerRef.current);
+    }
+    messageTimerRef.current = setTimeout(
+      () => setSaveMessage(null),
+      SAVE_MESSAGE_DURATION_MS,
+    );
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    sendMessage({ type: "GET_CREDENTIAL_STATUS" })
+      .then((response) => {
+        if (!mountedRef.current) {
+          return;
+        }
+        if (response.success) {
+          setHasStoredCredentials(response.data.hasCredentials);
+          setCredentials({ email: response.data.email, password: "" });
+        } else {
+          console.error("Failed to load credentials:", response.error);
+        }
+      })
+      .finally(() => {
+        if (mountedRef.current) {
+          setCredentialsLoaded(true);
+        }
+      });
+
+    return () => {
+      mountedRef.current = false;
+      if (messageTimerRef.current) {
+        clearTimeout(messageTimerRef.current);
+      }
+    };
+  }, []);
 
   const saveCredentials = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,7 +75,7 @@ export const useCredentials = () => {
     }
 
     if (!credentials.email || !credentials.password) {
-      setSaveMessage({
+      showMessage({
         text: "Please fill in both email and password.",
         type: "error",
       });
@@ -66,62 +85,50 @@ export const useCredentials = () => {
     setIsSavingCredentials(true);
     setSaveMessage(null);
 
-    try {
-      const response = await sendMessage({
-        type: "UPDATE_CREDENTIALS",
-        credentials: credentials,
-      });
+    const response = await sendMessage({
+      type: "UPDATE_CREDENTIALS",
+      credentials,
+    });
 
-      if (response.success) {
-        setHasStoredCredentials(true);
-        setSaveMessage({
-          text: "Credentials saved successfully! Glucose data will update automatically.",
-          type: "success",
-        });
-        setCredentials({ ...credentials, password: "" });
-      } else {
-        setSaveMessage({
-          text: `Failed to save credentials: ${response.error}`,
-          type: "error",
-        });
-      }
-    } catch {
-      setSaveMessage({
-        text: "Failed to save credentials. Please try again.",
+    if (!mountedRef.current) {
+      return;
+    }
+    setIsSavingCredentials(false);
+
+    if (response.success) {
+      setHasStoredCredentials(true);
+      setCredentials({ ...credentials, password: "" });
+      showMessage({
+        text: "Credentials saved successfully! Glucose data will update automatically.",
+        type: "success",
+      });
+    } else {
+      showMessage({
+        text: `Failed to save credentials: ${response.error}`,
         type: "error",
       });
-    } finally {
-      setIsSavingCredentials(false);
     }
-
-    setTimeout(() => setSaveMessage(null), 5000);
   };
 
   const deleteCredentials = async () => {
-    try {
-      const response = await sendMessage({ type: "DELETE_CREDENTIALS" });
-      if (response.success) {
-        setHasStoredCredentials(false);
-        setCredentials({ email: "", password: "" });
-        setSaveMessage({ text: "Credentials deleted.", type: "success" });
-      } else {
-        setSaveMessage({
-          text: `Failed to delete credentials: ${response.error}`,
-          type: "error",
-        });
-      }
-    } catch {
-      setSaveMessage({
-        text: "Failed to delete credentials. Please try again.",
+    const response = await sendMessage({ type: "DELETE_CREDENTIALS" });
+    if (!mountedRef.current) {
+      return;
+    }
+    if (response.success) {
+      setHasStoredCredentials(false);
+      setCredentials({ email: "", password: "" });
+      showMessage({
+        text: "Credentials and stored glucose data deleted.",
+        type: "success",
+      });
+    } else {
+      showMessage({
+        text: `Failed to delete credentials: ${response.error}`,
         type: "error",
       });
     }
-    setTimeout(() => setSaveMessage(null), 5000);
   };
-
-  useEffect(() => {
-    loadCredentials();
-  }, []);
 
   return {
     credentials,

@@ -1,9 +1,9 @@
 import type { GlucoseData } from "../../../types";
 import { getMeasurementTimestampMs } from "../../utils/timestampUtils";
+import { getMgDl } from "../../utils/glucoseValue";
+import { formatTime24h } from "../../utils/formatTime";
+import { TIR_RANGE } from "../../config/glucoseConfig";
 import { DARK_THEME, LIGHT_THEME } from "../config/themeConfig";
-
-export const TARGET_RANGE_MIN = 70;
-export const TARGET_RANGE_MAX = 180;
 
 export type ChartSummaryStats = {
   count: number;
@@ -22,7 +22,7 @@ export const calculateChartSummaryStats = (
 ): ChartSummaryStats | null => {
   const validPoints = data
     .map((item) => ({
-      value: item.Value,
+      value: getMgDl(item),
       timestampMs: getMeasurementTimestampMs(item),
     }))
     .filter(
@@ -49,7 +49,7 @@ export const calculateChartSummaryStats = (
     if (point.value > max) {
       max = point.value;
     }
-    if (point.value >= TARGET_RANGE_MIN && point.value <= TARGET_RANGE_MAX) {
+    if (point.value >= TIR_RANGE.min && point.value <= TIR_RANGE.max) {
       inRangeCount += 1;
     }
     if (point.timestampMs < startTimestampMs) {
@@ -78,13 +78,6 @@ const formatDateShort = (date: Date, includeYear: boolean): string =>
     month: "short",
     day: "numeric",
     ...(includeYear ? { year: "numeric" } : {}),
-  });
-
-const formatTime24h = (date: Date): string =>
-  date.toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
   });
 
 export const formatExportDateRange = (

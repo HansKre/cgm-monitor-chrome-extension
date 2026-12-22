@@ -15,9 +15,11 @@ const resolveCompiled = (relativeCandidates) => {
   );
 };
 
+const { TIR_RANGE } = resolveCompiled([
+  "extension/config/glucoseConfig.js",
+  "config/glucoseConfig.js",
+]);
 const {
-  TARGET_RANGE_MIN,
-  TARGET_RANGE_MAX,
   calculateChartSummaryStats,
   formatExportDateRange,
   formatExportTimestamp,
@@ -57,8 +59,8 @@ test("calculateChartSummaryStats computes stats on unsorted readings with inclus
 
   const stats = calculateChartSummaryStats(readings);
   assert.ok(stats !== null);
-  assert.equal(TARGET_RANGE_MIN, 70);
-  assert.equal(TARGET_RANGE_MAX, 180);
+  assert.equal(TIR_RANGE.min, 70);
+  assert.equal(TIR_RANGE.max, 180);
   assert.equal(stats.count, 5);
   assert.equal(stats.min, 69);
   assert.equal(stats.max, 181);

@@ -1,7 +1,7 @@
 // Theme configuration for light and dark modes
 // Centralizes all theme-related colors, styles, and configurations
 
-export type Theme = "light" | "dark" | "system";
+export type { Theme } from "../../../types";
 
 // Light theme colors
 export const LIGHT_THEME = {
@@ -37,6 +37,7 @@ export const LIGHT_THEME = {
     primaryHover: "#1976d2",
     disabled: "#cccccc",
     hover: "#e8e8e8",
+    danger: "#c0392b",
   },
 
   // Chart and glucose-specific colors
@@ -81,6 +82,7 @@ export const DARK_THEME = {
     primaryHover: "#2563eb",
     disabled: "#4a5568",
     hover: "#374151",
+    danger: "#c0392b",
   },
 
   // Chart and glucose-specific colors
@@ -95,20 +97,6 @@ export const THEMES = {
   light: LIGHT_THEME,
   dark: DARK_THEME,
 } as const;
-
-// Theme-aware glucose config that adapts colors based on current theme
-export const getThemeAwareGlucoseColors = () => {
-  // Glucose colors remain consistent across themes for medical clarity
-  // But we can adjust opacity or provide better contrast if needed
-  return {
-    VERY_LOW: "#8B0000", // Dark Red
-    LOW: "#f44336", // Red
-    NORMAL: "#4caf50", // Green
-    ELEVATED: "#ff9800", // Orange
-    HIGH: "#f44336", // Red
-    VERY_HIGH: "#8B0000", // Dark Red
-  };
-};
 
 // Utility to get theme-aware chart styles
 export const getThemeAwareChartStyles = (theme: "light" | "dark") => {

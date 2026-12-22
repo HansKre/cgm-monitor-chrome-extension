@@ -1,4 +1,6 @@
 import React from "react";
+import { formatTime24hWithSeconds } from "../../utils/formatTime";
+import { useTheme } from "../contexts/ThemeContext";
 
 type Props = {
   lastUpdate?: number;
@@ -11,6 +13,7 @@ export const LastUpdatedInfo: React.FC<Props> = ({
   isStale = false,
   isAutoHealing = false,
 }) => {
+  const { themeColors } = useTheme();
   let statusSuffix = "";
   if (isAutoHealing) {
     statusSuffix = " (Auto-recovering...)";
@@ -23,17 +26,13 @@ export const LastUpdatedInfo: React.FC<Props> = ({
       data-testid="last-updated-info"
       style={{
         fontSize: "14px",
-        color: isStale ? "#888" : "#666",
+        color: themeColors.text.secondary,
+        opacity: isStale ? 0.8 : 1,
         fontWeight: "normal",
       }}
     >
       {lastUpdate
-        ? `Last updated: ${new Date(lastUpdate).toLocaleTimeString("en-US", {
-            hour: "2-digit",
-            minute: "2-digit",
-            second: "2-digit",
-            hour12: false,
-          })}${statusSuffix}`
+        ? `Last updated: ${formatTime24hWithSeconds(new Date(lastUpdate))}${statusSuffix}`
         : "Loading..."}
     </div>
   );

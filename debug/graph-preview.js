@@ -5,6 +5,24 @@ const margin = { top: 20, right: 20, bottom: 28, left: 48 };
 
 const parseApiTimestamp = (value) => new Date(value);
 
+// Builds DOM nodes with textContent only (no innerHTML)
+const createElement = (tag, attributes, children) => {
+  const element = document.createElement(tag);
+  for (const [key, value] of Object.entries(attributes)) {
+    if (key === "className") {
+      element.className = value;
+    } else if (key === "colSpan") {
+      element.colSpan = value;
+    } else {
+      element.setAttribute(key, value);
+    }
+  }
+  for (const child of children) {
+    element.append(child);
+  }
+  return element;
+};
+
 const toApiTimestampString = (date) => {
   const formatter = new Intl.DateTimeFormat("en-US", {
     year: "numeric",
@@ -295,36 +313,47 @@ const renderMeta = (payload, brokenPoints, fixedPoints) => {
     ],
   ];
 
-  meta.innerHTML = cards
-    .map(
-      ([title, value]) =>
-        `<div class="meta-card"><strong>${title}</strong><span>${value}</span></div>`,
-    )
-    .join("");
+  meta.replaceChildren(
+    ...cards.map(([title, value]) =>
+      createElement("div", { className: "meta-card" }, [
+        createElement("strong", {}, [title]),
+        createElement("span", {}, [value]),
+      ]),
+    ),
+  );
 };
+
+const makeTable = (testId, caption, items) =>
+  createElement("table", { "data-testid": testId }, [
+    createElement("thead", {}, [
+      createElement("tr", {}, [createElement("th", { colSpan: 2 }, [caption])]),
+      createElement("tr", {}, [
+        createElement("th", {}, ["Timestamp"]),
+        createElement("th", {}, ["Value"]),
+      ]),
+    ]),
+    createElement(
+      "tbody",
+      {},
+      items
+        .slice(-6)
+        .map((item) =>
+          createElement("tr", {}, [
+            createElement("td", {}, [item.Timestamp]),
+            createElement("td", {}, [String(item.Value)]),
+          ]),
+        ),
+    ),
+  ]);
 
 const renderTables = (brokenPoints, fixedPoints) => {
   const tables = document.getElementById("tables");
-  const makeRows = (items) =>
-    items
-      .slice(-6)
-      .map(
-        (item) => `<tr><td>${item.Timestamp}</td><td>${item.Value}</td></tr>`,
-      )
-      .join("");
-
-  tables.innerHTML = `
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
-      <table data-testid="broken-table">
-        <thead><tr><th colspan="2">Current Behavior</th></tr><tr><th>Timestamp</th><th>Value</th></tr></thead>
-        <tbody>${makeRows(brokenPoints)}</tbody>
-      </table>
-      <table data-testid="fixed-table">
-        <thead><tr><th colspan="2">Corrected Behavior</th></tr><tr><th>Timestamp</th><th>Value</th></tr></thead>
-        <tbody>${makeRows(fixedPoints)}</tbody>
-      </table>
-    </div>
-  `;
+  const grid = createElement("div", {}, [
+    makeTable("broken-table", "Current Behavior", brokenPoints),
+    makeTable("fixed-table", "Corrected Behavior", fixedPoints),
+  ]);
+  grid.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:16px;";
+  tables.replaceChildren(grid);
 };
 
 const main = async () => {
@@ -354,5 +383,5 @@ const main = async () => {
 
 main().catch((error) => {
   console.error(error);
-  document.body.innerHTML = `<pre>${String(error)}</pre>`;
+  document.body.replaceChildren(createElement("pre", {}, [String(error)]));
 });

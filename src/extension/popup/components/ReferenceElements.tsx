@@ -1,7 +1,12 @@
 import React from "react";
 import { ReferenceLine, ReferenceArea } from "recharts";
 import type { GlucoseData } from "../../../types";
-import { CHART_STYLES } from "../config/glucoseConfig";
+import {
+  CHART_STYLES,
+  GLUCOSE_COLORS,
+  TIR_RANGE,
+} from "../../config/glucoseConfig";
+import { formatTime24h } from "../../utils/formatTime";
 import { useTheme } from "../contexts/ThemeContext";
 import { getThemeAwareChartStyles } from "../config/themeConfig";
 import { getMeasurementTimestampMs } from "../../utils/timestampUtils";
@@ -36,22 +41,18 @@ export const ReferenceElements: React.FC<Props> = ({ data }) => {
 
       {/* Reference area between 70 and 180 */}
       <ReferenceArea
-        y1={70}
-        y2={180}
-        fill="#4caf50"
+        y1={TIR_RANGE.min}
+        y2={TIR_RANGE.max}
+        fill={GLUCOSE_COLORS.NORMAL}
         fillOpacity={0.1}
         ifOverflow="hidden"
       />
 
       {/* Vertical line separating actual from projected data */}
       <ReferenceLine
-        x={new Date(
-          Number.isFinite(lastPointMs) ? lastPointMs : Date.now(),
-        ).toLocaleTimeString("en-US", {
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: false,
-        })}
+        x={formatTime24h(
+          new Date(Number.isFinite(lastPointMs) ? lastPointMs : Date.now()),
+        )}
         stroke={themeChartStyles.separatorLine.color}
         strokeDasharray={CHART_STYLES.separatorLine.strokeDasharray}
         strokeWidth={CHART_STYLES.separatorLine.strokeWidth}

@@ -26,12 +26,14 @@ This project is **not affiliated with any CGM device manufacturer**.
 - **Color-coded glucose zones** with medical range indicators:
   - 🟢 Normal (100-155 mg/dL)
   - 🟠 Elevated (156-189 mg/dL)
-  - 🔴 Low/High (70-99, 190-249 mg/dL)
+  - 🟠 Low (70-99 mg/dL)
+  - 🔴 High (190-249 mg/dL)
   - ⚫ Very Low/Very High (<70, 250+ mg/dL)
 
-### 🔒 Secure Data Management
+### 🔒 Data Management
 
-- **Encrypted credential storage** using Chrome Storage API
+- **Credential storage** in Chrome extension storage (unencrypted, synced via Chrome Sync – see Privacy below)
+- **Delete Credentials** also removes all stored glucose data from the browser
 - **Automatic token refresh** to maintain connection
 - **HTTPS-only API communication** with CGM servers
 
@@ -110,12 +112,12 @@ pnpm run lint:fix
 - **Frontend**: React 19, TypeScript, Recharts
 - **Build**: Webpack 5 with Chrome Extension optimization
 - **APIs**: CGM REST API integration
-- **Storage**: Chrome Storage API with encryption
+- **Storage**: Chrome Storage API (`sync` for credentials, `local` for glucose data)
 
 ## 🔐 Privacy & Security
 
 - **No data collection**: Your glucose data stays on your device and goes directly to the CGM platform
-- **Secure storage**: Credentials encrypted using Chrome's built-in storage APIs
+- **Credential storage**: Credentials are stored **unencrypted** in Chrome extension storage (`chrome.storage.sync`) and synced to your Google account via Chrome Sync. Anyone with access to your Chrome profile can read them. Glucose readings are stored only in this browser (`chrome.storage.local`)
 - **HTTPS only**: All API communications use secure connections
 - **No tracking**: Extension doesn't track usage or personal information
 - **Open source**: Full source code available for security review
@@ -171,7 +173,8 @@ pnpm run watch  # Builds with file watching
 
 **Q: Are my credentials safe?**
 
-- Yes, credentials are encrypted and stored locally using Chrome's secure storage
+- Credentials are stored **unencrypted** in Chrome extension storage (`chrome.storage.sync`) and synced to your Google account via Chrome Sync. They are not encrypted, so protect your Chrome profile and Google account
+- "Delete Credentials" removes the credentials and all stored glucose data
 - The extension only communicates with official CGM servers
 - No third-party services have access to your data
 

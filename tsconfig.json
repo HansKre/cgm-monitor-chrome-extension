@@ -4,7 +4,7 @@
     "module": "commonjs",
     "lib": ["ES2020", "DOM", "WebWorker"],
     "outDir": "./dist",
-    "strict": false,
+    "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
@@ -12,8 +12,7 @@
     "jsx": "react",
     "declaration": false,
     "sourceMap": false,
-    "allowJs": true,
-    "noImplicitAny": false
+    "allowJs": true
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist"]

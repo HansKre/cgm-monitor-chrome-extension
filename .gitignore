@@ -2,7 +2,12 @@ node_modules
 dist
 .test-dist
 
-.env
-.DS_Store
 
 *.zip
+
+# Local tooling
+.claude/settings.local.json
+.playwright-mcp/
+*.log
+**/.DS_Store
+.env*

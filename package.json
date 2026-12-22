@@ -1,20 +1,21 @@
 {
   "name": "cgm-monitor-chrome-extension",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
+  "description": "Chrome extension for real-time FreeStyle Libre glucose monitoring via LibreLinkUp",
   "scripts": {
     "debug:graph": "node debug/graph-preview-server.js",
     "typecheck": "tsc --noEmit --project .",
-    "test": "rimraf .test-dist && tsc src/extension/utils/timestampUtils.ts src/extension/utils/trendUtils.ts src/extension/utils/libreApiResilience.ts src/extension/popup/utils/chartExportUtils.ts --outDir .test-dist --module commonjs --target ES2020 --esModuleInterop --skipLibCheck && node --test tests/resilience.test.cjs tests/release.test.cjs tests/chartExport.test.cjs && rimraf .test-dist",
-    "lint": "eslint src/**/*.{ts,tsx}",
-    "lint:fix": "eslint src/**/*.{ts,tsx} --fix",
+    "test": "rimraf .test-dist && tsc src/extension/utils/timestampUtils.ts src/extension/utils/trendUtils.ts src/extension/utils/libreApiResilience.ts src/extension/utils/storage.ts src/extension/utils/errors.ts src/extension/popup/utils/chartExportUtils.ts src/extension/popup/utils/glucoseUtils.ts src/extension/popup/utils/chartAxis.ts src/extension/background/mergeMeasurement.ts src/extension/messages.ts --outDir .test-dist --rootDir src --module commonjs --target ES2020 --lib ES2020,DOM --types chrome --esModuleInterop --skipLibCheck --strict && node --test tests/resilience.test.cjs tests/release.test.cjs tests/chartExport.test.cjs tests/core.test.cjs && rimraf .test-dist",
+    "lint": "eslint \"src/**/*.{ts,tsx}\"",
+    "lint:fix": "eslint \"src/**/*.{ts,tsx}\" --fix",
     "clean": "rimraf dist",
     "prebuild": "pnpm run clean",
     "build": "webpack --config webpack.config.js",
     "watch": "webpack --config webpack.config.js --mode development --watch",
     "release": "node scripts/release.js",
-    "prepare": "husky"
+    "prepare": "husky",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.cjs\" \"debug/**/*.js\" \"*.md\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"tests/**/*.cjs\" \"debug/**/*.js\" \"*.md\""
   },
   "keywords": [],
   "author": "HansKre",
@@ -26,8 +27,7 @@
     "react": "^19.2.8",
     "react-animated-counter": "^1.9.0",
     "react-dom": "^19.2.8",
-    "recharts": "^3.10.1",
-    "typescript": "^5.9.3"
+    "recharts": "^3.10.1"
   },
   "devDependencies": {
     "@types/chrome": "^0.1.43",
@@ -38,12 +38,14 @@
     "copy-webpack-plugin": "^13.0.1",
     "css-loader": "^7.1.5",
     "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "husky": "^9.1.7",
     "lint-staged": "^16.4.0",
     "prettier": "^3.9.6",
     "rimraf": "^6.1.3",
     "style-loader": "^4.0.0",
     "ts-loader": "^9.6.2",
+    "typescript": "^5.9.3",
     "webpack": "^5.110.3",
     "webpack-cli": "^6.0.1"
   },

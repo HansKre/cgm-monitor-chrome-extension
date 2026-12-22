@@ -1,5 +1,6 @@
 import type { GlucoseData } from "../../types";
 import { getMeasurementTimestampMs } from "./timestampUtils";
+import { getMgDl } from "./glucoseValue";
 
 /**
  * Maps LibreLinkUp trend arrow identifiers (1–5) to display arrow symbols.
@@ -81,7 +82,7 @@ export const calculateDelta = (
   if (!previous) {
     return null;
   }
-  return current.Value - previous.Value;
+  return getMgDl(current) - getMgDl(previous);
 };
 
 /**
@@ -122,7 +123,7 @@ export const calculateTrendArrowFromHistory = (
     return undefined;
   }
 
-  const deltaMgPerDl = current.ValueInMgPerDl - previous.ValueInMgPerDl;
+  const deltaMgPerDl = getMgDl(current) - getMgDl(previous);
   const ratePerMinute = deltaMgPerDl / timeDeltaMinutes;
 
   if (ratePerMinute > 2.0) {

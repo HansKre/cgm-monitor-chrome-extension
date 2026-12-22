@@ -11,6 +11,24 @@ export const GLUCOSE_COLORS = {
   VERY_HIGH: "#8B0000", // Dark Red
 } as const;
 
+export type GlucoseZone = keyof typeof GLUCOSE_COLORS;
+
+// Icon/badge text color per zone (black on orange for contrast)
+export const GLUCOSE_TEXT_COLORS: Record<GlucoseZone, string> = {
+  VERY_LOW: "#FFFFFF",
+  LOW: "#000000",
+  NORMAL: "#FFFFFF",
+  ELEVATED: "#000000",
+  HIGH: "#FFFFFF",
+  VERY_HIGH: "#FFFFFF",
+};
+
+// Colors used when the latest reading is stale
+export const STALE_COLORS = {
+  background: "#808080",
+  text: "#FFFFFF",
+} as const;
+
 // Glucose range thresholds
 export const GLUCOSE_RANGES = {
   VERY_LOW: { min: 0, max: 69 },
@@ -20,6 +38,13 @@ export const GLUCOSE_RANGES = {
   HIGH: { min: 190, max: 249 },
   VERY_HIGH: { min: 250, max: 500 },
 } as const;
+
+// Standard clinical time-in-range target (used for PNG export stats).
+// Intentionally different from GLUCOSE_RANGES.NORMAL, which drives chart zones.
+export const TIR_RANGE = { min: 70, max: 180 } as const;
+
+// Bounds applied to projected values (mg/dL)
+export const PROJECTION_BOUNDS = { min: 40, max: 400 } as const;
 
 // Reference lines configuration for chart
 export const REFERENCE_LINES = {
@@ -120,7 +145,7 @@ export const GLUCOSE_STATUS_LABELS = {
 } as const;
 
 // Utility functions
-export const getGlucoseZone = (value: number): keyof typeof GLUCOSE_RANGES => {
+export const getGlucoseZone = (value: number): GlucoseZone => {
   if (value < GLUCOSE_RANGES.LOW.min) return "VERY_LOW";
   if (value <= GLUCOSE_RANGES.LOW.max) return "LOW";
   if (value <= GLUCOSE_RANGES.NORMAL.max) return "NORMAL";
@@ -129,12 +154,17 @@ export const getGlucoseZone = (value: number): keyof typeof GLUCOSE_RANGES => {
   return "VERY_HIGH";
 };
 
-export const getGlucoseColorFromConfig = (value: number): string => {
+export const getGlucoseColor = (value: number): string => {
   const zone = getGlucoseZone(value);
   return GLUCOSE_COLORS[zone];
 };
 
-export const getGlucoseStatusFromConfig = (value: number) => {
+export type GlucoseStatus = {
+  status: string;
+  color: string;
+};
+
+export const getGlucoseStatus = (value: number): GlucoseStatus => {
   const zone = getGlucoseZone(value);
   return {
     status: GLUCOSE_STATUS_LABELS[zone],

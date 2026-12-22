@@ -12,15 +12,27 @@ export const ChartLoadingStates: React.FC<Props> = ({
   hasData,
 }) => {
   if (error) {
-    return <div className="error">{error}</div>;
+    return (
+      <div data-testid="chart-loading-states-error" className="error">
+        {error}
+      </div>
+    );
   }
 
   if (loading) {
-    return <div className="loading">Loading glucose data...</div>;
+    return (
+      <div data-testid="chart-loading-states-loading" className="loading">
+        Loading glucose data...
+      </div>
+    );
   }
 
   if (!hasData) {
-    return <div className="loading">No glucose data available</div>;
+    return (
+      <div data-testid="chart-loading-states-empty" className="loading">
+        No glucose data available
+      </div>
+    );
   }
 
   return null;

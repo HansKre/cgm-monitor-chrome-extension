@@ -1,12 +1,13 @@
 import React from "react";
-import { getGlucoseColor } from "../utils/glucoseUtils";
-import { CHART_STYLES } from "../config/glucoseConfig";
+import { CHART_STYLES, getGlucoseColor } from "../../config/glucoseConfig";
+import { useTheme } from "../contexts/ThemeContext";
 
 type Props = {
   currentValue?: number;
 };
 
 export const ChartLegend: React.FC<Props> = ({ currentValue }) => {
+  const { themeColors } = useTheme();
   const color = getGlucoseColor(currentValue || 100);
   const legendItems = [
     {
@@ -41,13 +42,14 @@ export const ChartLegend: React.FC<Props> = ({ currentValue }) => {
         alignItems: "center",
         fontFamily: CHART_STYLES.axis.fontFamily,
         fontSize: "11px",
-        color: "#666",
+        color: themeColors.text.secondary,
         gap: "16px",
       }}
     >
       {legendItems.map((item) => (
         <div
           key={item.label}
+          data-testid="chart-legend-item"
           style={{
             display: "flex",
             alignItems: "center",
@@ -57,6 +59,7 @@ export const ChartLegend: React.FC<Props> = ({ currentValue }) => {
           }}
         >
           <div
+            data-testid="chart-legend-swatch"
             style={{
               width: "16px",
               height: item.isArea ? "8px" : "2px",

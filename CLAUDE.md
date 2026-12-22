@@ -65,10 +65,17 @@ Claude should proactively run these commands after making any code changes to ca
 
 **Extension Components** (`src/extension/`):
 
-- `background/background.ts` - Service worker handling API calls, data persistence, alarm scheduling, and dynamic icon updates
+- `background/background.ts` - Service worker entry: wires Chrome event listeners
+- `background/glucoseService.ts` - Update/watchdog/credential logic, icon refresh, failure backoff (state in `chrome.storage.session`)
+- `background/api/libreClient.ts` - LibreLinkUp client; single `request()` wrapper handles version-update and region-redirect retries
+- `background/scheduler.ts` - Chrome alarm scheduling (next update, backoff, watchdog)
+- `background/messageRouter.ts` - Validated popup → background message handling
+- `background/mergeMeasurement.ts` - Merges the current measurement into graph history
+- `messages.ts` - Shared message union type + typed `sendMessage`
+- `config/glucoseConfig.ts` - Centralized configuration for glucose ranges, colors, chart styling, and animations
 - `popup/popup.tsx` - React-based popup interface with Recharts visualization and 60-minute glucose projections
-- `popup/config/glucoseConfig.ts` - Centralized configuration for glucose ranges, colors, chart styling, and animations
-- `utils/storage.ts` - Chrome Storage API wrapper for secure credential management
+- `utils/storage.ts` - Chrome Storage API wrapper (credentials in `sync`, unencrypted; glucose data in `local`)
+- `utils/glucoseValue.ts` - `getMgDl()`: always use it instead of `Value` (which is mmol/L for some accounts)
 - `utils/iconGenerator.ts` - Dynamic browser icon generation with glucose-based color coding
 
 **Shared Types** (`src/types/`):
@@ -90,7 +97,8 @@ Claude should proactively run these commands after making any code changes to ca
 
 - Green (100-155): Normal range
 - Orange (156-189): Elevated
-- Red (70-99, 190-249): Low/High
+- Orange (70-99): Low
+- Red (190-249): High
 - Dark Red (<70, 250+): Very Low/Very High
 
 ### Data Flow
@@ -106,7 +114,7 @@ Claude should proactively run these commands after making any code changes to ca
 - **recharts@3.1.2**: Modern chart visualization library with React 19 support
 - **axios**: HTTP client for CGM API integration
 - **react@19.1.1** & **react-dom@19.1.1**: Latest React framework with new createRoot API
-- **webpack**: Extension bundling with TypeScript support
+- **webpack**: Extension bundling with TypeScript support (no Vite, Tailwind or Jotai: styling is inline styles + `popup.html` CSS, state is React hooks/context)
 
 ## Development Notes
 
@@ -132,12 +140,15 @@ CGM API endpoints:
 
 ### Glucose Configuration System
 
-**Centralized Configuration** (`src/extension/popup/config/glucoseConfig.ts`):
+**Centralized Configuration** (`src/extension/config/glucoseConfig.ts`):
 
 The application uses a centralized configuration system that defines:
 
 - **Glucose Color Zones**: Named color constants (GLUCOSE_COLORS) for consistent styling across all components
 - **Glucose Ranges**: Threshold definitions (GLUCOSE_RANGES) for each medical zone
+- **Time in Range**: `TIR_RANGE` (70–180 mg/dL) for the chart target band and PNG export stats, separate from `GLUCOSE_RANGES.NORMAL`
+- **Projection Bounds**: `PROJECTION_BOUNDS` (40–400 mg/dL)
+- **Icon Text Colors**: `GLUCOSE_TEXT_COLORS` per zone (black on orange)
 - **Reference Lines & Areas**: Chart configuration for visual glucose range indicators
 - **Y-Axis Configuration**: Domain, ticks, and styling for chart axes
 - **Chart Styling**: Consistent fonts, colors, and visual properties
@@ -146,10 +157,10 @@ The application uses a centralized configuration system that defines:
 **Medical Glucose Ranges**:
 
 - < 70 mg/dL: Very Low (Dark Red #8B0000)
-- 70-99 mg/dL: Low (Red #f44336)
+- 70-99 mg/dL: Low (Orange #ff9800)
 - 100-155 mg/dL: Normal (Green #4caf50)
 - 156-189 mg/dL: Elevated (Orange #ff9800)
 - 190-249 mg/dL: High (Red #f44336)
 - 250+ mg/dL: Very High (Dark Red #8B0000)
 
-**Usage**: All components (charts, icons, status displays) reference the centralized config to ensure consistent glucose zone colors, ranges, and styling. The DelayedReferenceArea component uses config values for the normal range (100-155 mg/dL) visualization.
+**Usage**: All components (charts, icons, status displays) reference the centralized config to ensure consistent glucose zone colors, ranges, and styling.

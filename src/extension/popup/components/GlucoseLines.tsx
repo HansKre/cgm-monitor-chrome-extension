@@ -1,7 +1,8 @@
 import React from "react";
 import { Area, Line } from "recharts";
 import type { GlucoseData } from "../../../types";
-import { getGlucoseColor } from "../utils/glucoseUtils";
+import { getGlucoseColor } from "../../config/glucoseConfig";
+import { getMgDl } from "../../utils/glucoseValue";
 
 type Props = {
   data: GlucoseData[];
@@ -10,7 +11,9 @@ type Props = {
 
 export const GlucoseLines: React.FC<Props> = ({ data, currentValue }) => {
   const lastDataPoint = data[data.length - 1];
-  const strokeColor = getGlucoseColor(lastDataPoint?.Value || 100);
+  const strokeColor = getGlucoseColor(
+    lastDataPoint ? getMgDl(lastDataPoint) : 100,
+  );
 
   return (
     <>

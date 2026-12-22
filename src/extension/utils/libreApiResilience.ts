@@ -1,11 +1,64 @@
+import { isRecord } from "./guards";
+
 export type StatusInspectionResult =
   | { kind: "ok" }
   | { kind: "redirect"; region: string }
+  | { kind: "invalidRedirect" }
   | { kind: "termsRequired"; stepType?: string }
   | { kind: "apiError"; status: number; message?: string };
 
 export type LibreApiErrorCode =
-  "termsAcceptanceRequired" | "apiError" | "noMeasurementData";
+  | "termsAcceptanceRequired"
+  | "apiError"
+  | "noMeasurementData"
+  | "invalidRedirect";
+
+export const DEFAULT_API_BASE_URL = "https://api.libreview.io";
+
+const REGION_PATTERN = /^[a-z]{2,4}\d?$/i;
+const API_HOST_PATTERN = /^api(-[a-z0-9]+)?\.libreview\.io$/;
+const API_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+
+/** True for LibreLinkUp region codes like "de", "eu", "eu2", "ap". */
+export const isValidRegion = (region: string): boolean =>
+  REGION_PATTERN.test(region);
+
+/** Builds the API base URL for a validated region; throws for anything else. */
+export const buildApiBaseUrl = (region?: string): string => {
+  if (region === undefined) {
+    return DEFAULT_API_BASE_URL;
+  }
+  if (!isValidRegion(region)) {
+    throw new LibreApiError(
+      "invalidRedirect",
+      "LibreLinkUp returned an invalid region redirect.",
+    );
+  }
+  return `https://api-${region.toLowerCase()}.libreview.io`;
+};
+
+/** True only for https URLs on api.libreview.io or api-<region>.libreview.io without path/credentials. */
+export const isAllowedApiBaseUrl = (url: string): boolean => {
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === "https:" &&
+      API_HOST_PATTERN.test(parsed.hostname) &&
+      parsed.port === "" &&
+      parsed.username === "" &&
+      parsed.password === "" &&
+      (parsed.pathname === "/" || parsed.pathname === "") &&
+      parsed.search === "" &&
+      parsed.hash === ""
+    );
+  } catch {
+    return false;
+  }
+};
+
+/** True for plain semver versions like "4.16.0". */
+export const isValidApiVersion = (version: string): boolean =>
+  API_VERSION_PATTERN.test(version);
 
 export class LibreApiError extends Error {
   readonly code: LibreApiErrorCode;
@@ -18,10 +71,6 @@ export class LibreApiError extends Error {
     this.apiStatus = apiStatus;
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-};
 
 const getStringField = (
   obj: Record<string, unknown> | undefined,
@@ -55,7 +104,9 @@ export const inspectApiStatusEnvelope = (
   if (dataObj && dataObj.redirect === true) {
     const region = getStringField(dataObj, "region");
     if (region) {
-      return { kind: "redirect", region };
+      return isValidRegion(region)
+        ? { kind: "redirect", region }
+        : { kind: "invalidRedirect" };
     }
   }
 

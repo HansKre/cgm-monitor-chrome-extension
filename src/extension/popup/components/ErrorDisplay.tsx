@@ -1,10 +1,12 @@
 import React from "react";
+import { useTheme } from "../contexts/ThemeContext";
 
 type Props = {
   error?: string;
 };
 
 export const ErrorDisplay: React.FC<Props> = ({ error }) => {
+  const { themeColors } = useTheme();
   if (!error) return null;
 
   return (
@@ -12,7 +14,7 @@ export const ErrorDisplay: React.FC<Props> = ({ error }) => {
       data-testid="error-display"
       style={{
         fontSize: "13px",
-        color: "#d32f2f",
+        color: themeColors.text.error,
         fontWeight: "500",
         marginTop: "6px",
         padding: "6px 0",

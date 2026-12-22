@@ -38,6 +38,7 @@ export const GlucoseStatus: React.FC<Props> = ({
       }}
     >
       <div
+        data-testid="glucose-status-row"
         style={{
           display: "flex",
           justifyContent: "space-between",
@@ -45,6 +46,7 @@ export const GlucoseStatus: React.FC<Props> = ({
         }}
       >
         <div
+          data-testid="glucose-status-values"
           style={{
             display: "flex",
             flexDirection: "column",

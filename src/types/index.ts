@@ -68,3 +68,5 @@ export type GraphResponse = {
     };
   };
 };
+
+export type Theme = "light" | "dark" | "system";
