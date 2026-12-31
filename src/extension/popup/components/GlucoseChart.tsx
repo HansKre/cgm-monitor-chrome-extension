@@ -11,6 +11,7 @@ import type { GlucoseData } from "../../../types";
 import { getThemeAwareChartStyles } from "../config/themeConfig";
 import { useTheme } from "../contexts/ThemeContext";
 import { useChartZoom } from "../hooks/useChartZoom";
+import { useSlopeLine } from "../hooks/useSlopeLine";
 import { exportChartAsPng } from "../utils/chartPngExporter";
 import { formatChartData, toChartReadings } from "../utils/glucoseUtils";
 import type { ChartDataPoint } from "../utils/glucoseUtils";
@@ -20,14 +21,17 @@ import type { TimeRange } from "../utils/chartZoom";
 import type { ChartPoint } from "../utils/slopeLine";
 import { formatTime24h } from "../../utils/formatTime";
 import { ChartInteractionLayer } from "./ChartInteractionLayer";
-import { ChartLegend } from "./ChartLegend";
+import { ChartFooter } from "./ChartFooter";
 import { ChartLoadingStates } from "./ChartLoadingStates";
 import { ChartTitle } from "./ChartTitle";
 import { ChartToolbar } from "./ChartToolbar";
 import { ExportChartButton } from "./ExportChartButton";
 import { GlucoseLines } from "./GlucoseLines";
 import { GlucoseTooltip } from "./GlucoseTooltip";
+import { PickedPointsLayer } from "./PickedPointsLayer";
 import { ReferenceElements } from "./ReferenceElements";
+import { SlopeLineControls } from "./SlopeLineControls";
+import { SlopeLineLayer } from "./SlopeLineLayer";
 import { ZoomControls } from "./ZoomControls";
 
 type ExportProps = {
@@ -85,6 +89,7 @@ export const GlucoseChart: React.FC<Props> = ({
 const GlucoseChartContent: React.FC<ContentProps> = ({
   data,
   chartData,
+  readings,
   dataDomain,
   currentValue,
   lastUpdate,
@@ -97,6 +102,7 @@ const GlucoseChartContent: React.FC<ContentProps> = ({
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
   const zoom = useChartZoom(dataDomain);
   const { visibleWindow } = zoom;
+  const slope = useSlopeLine(readings, visibleWindow);
 
   const xAxisConfig = calculateXAxisConfig(visibleWindow);
   const yAxisConfig = calculateYAxisConfig(
@@ -151,6 +157,14 @@ const GlucoseChartContent: React.FC<ContentProps> = ({
             onShowLatest={zoom.showLatest}
           />
         }
+        right={
+          <SlopeLineControls
+            isRulerActive={slope.line !== null}
+            isPicking={slope.pickedPoints !== null}
+            onToggleRuler={slope.toggleRuler}
+            onTogglePicker={slope.togglePicker}
+          />
+        }
       />
 
       <div
@@ -163,7 +177,7 @@ const GlucoseChartContent: React.FC<ContentProps> = ({
           margin: "0px -16px",
         }}
       >
-        <ResponsiveContainer width="100%" height={280}>
+        <ResponsiveContainer width="100%" height={256}>
           <ComposedChart
             data={chartData}
             margin={{ top: 5, right: 20, left: 4, bottom: 5 }}
@@ -217,11 +231,24 @@ const GlucoseChartContent: React.FC<ContentProps> = ({
             <ChartInteractionLayer
               onZoom={zoom.zoomAt}
               onScroll={zoom.scroll}
+              onTap={slope.pickedPoints ? slope.pick : undefined}
             />
+            {slope.pickedPoints && (
+              <PickedPointsLayer points={slope.pickedPoints} />
+            )}
+            {slope.line && (
+              <SlopeLineLayer line={slope.line} onChange={slope.setLine} />
+            )}
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <ChartLegend currentValue={currentValue} />
+      <ChartFooter
+        currentValue={currentValue}
+        line={slope.line}
+        pickedPoints={slope.pickedPoints}
+        onRemoveLine={slope.clearLine}
+        onCancelPicking={slope.cancelPicking}
+      />
     </div>
   );
 };

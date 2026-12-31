@@ -139,7 +139,7 @@ export const prepareChartSvgForLightExport = (
   const height =
     (rect.height > 0 ? rect.height : null) ??
     parsePositiveNumber(svgElement.getAttribute("height")) ??
-    280;
+    256;
 
   clonedNode.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   clonedNode.setAttribute("width", String(width));

@@ -110,6 +110,14 @@ export const CHART_STYLES = {
     strokeOpacity: 0.6,
     // color will be set by theme context
   },
+  slopeLine: {
+    strokeDasharray: "6 4",
+    strokeWidth: 2,
+    handleRadius: 6,
+    handleHitRadius: 14, // invisible, larger target for easier grabbing
+    pickedPointRadius: 5,
+    // color will be set by theme context (interactive accent)
+  },
 } as const;
 
 // Chart zoom/scroll limits and step sizes
