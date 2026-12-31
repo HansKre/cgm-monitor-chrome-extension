@@ -112,6 +112,14 @@ export const CHART_STYLES = {
   },
 } as const;
 
+// Chart zoom/scroll limits and step sizes
+export const CHART_ZOOM = {
+  minVisibleMs: 30 * 60 * 1000, // ~6 readings at the 5-minute graph interval
+  projectionSpanMs: 60 * 60 * 1000, // domain extends past the last reading for the projection
+  buttonFactor: 2, // zoom in/out buttons halve/double the window
+  wheelSensitivity: 0.002, // zoom factor per wheel deltaY pixel (exponential)
+} as const;
+
 // Projection uncertainty band configuration
 export const PROJECTION_UNCERTAINTY = {
   base: 5, // ±5 mg/dL at first projection step (T+5min)

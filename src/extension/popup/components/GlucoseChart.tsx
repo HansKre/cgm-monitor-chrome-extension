@@ -13,6 +13,7 @@ import { useTheme } from "../contexts/ThemeContext";
 import { exportChartAsPng } from "../utils/chartPngExporter";
 import { formatChartData } from "../utils/glucoseUtils";
 import { calculateXAxisConfig, calculateYAxisConfig } from "../utils/chartAxis";
+import { getDataDomain, INITIAL_ZOOM, resolveWindow } from "../utils/chartZoom";
 import { formatTime24h } from "../../utils/formatTime";
 import { ChartLegend } from "./ChartLegend";
 import { ChartLoadingStates } from "./ChartLoadingStates";
@@ -59,9 +60,12 @@ export const GlucoseChart: React.FC<Props> = ({
 
   const chartData = formatChartData(data);
 
-  const xAxisConfig = calculateXAxisConfig(
+  const dataDomain = getDataDomain(
     chartData.filter((d) => !d.isProjected).map((d) => d.time),
   );
+  const xAxisConfig = dataDomain
+    ? calculateXAxisConfig(resolveWindow(INITIAL_ZOOM, dataDomain))
+    : undefined;
   const yAxisConfig = calculateYAxisConfig(
     chartData
       .flatMap((d) => [
@@ -125,10 +129,10 @@ export const GlucoseChart: React.FC<Props> = ({
             <XAxis
               type="number"
               dataKey="time"
-              domain={xAxisConfig.domain ?? ["dataMin", "dataMax"]}
+              domain={xAxisConfig?.domain ?? ["dataMin", "dataMax"]}
               scale="time"
-              ticks={xAxisConfig.ticks}
-              interval={xAxisConfig.interval}
+              ticks={xAxisConfig?.ticks}
+              interval={0}
               tickFormatter={(timestamp) => formatTime24h(new Date(timestamp))}
               tick={{
                 fontSize: themeChartStyles.axis.fontSize,

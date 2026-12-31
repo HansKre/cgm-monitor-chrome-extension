@@ -31,6 +31,16 @@ const { calculateTimeAwareProjection } = resolveCompiled(
 const { calculateXAxisConfig, calculateYAxisConfig } = resolveCompiled(
   "extension/popup/utils/chartAxis.js",
 );
+const {
+  getDataDomain,
+  INITIAL_ZOOM,
+  resolveWindow,
+  zoomBy,
+  panBy,
+  isFullyZoomedIn,
+  isFullyZoomedOut,
+} = resolveCompiled("extension/popup/utils/chartZoom.js");
+const { formatDuration } = resolveCompiled("extension/utils/formatTime.js");
 const { linearRegression } = resolveCompiled(
   "extension/popup/utils/linearRegression.js",
 );
@@ -186,14 +196,70 @@ test("linearRegression fits exact lines and handles degenerate input", () => {
   );
 });
 
-test("calculateXAxisConfig extends domain by 60 minutes for projection", () => {
-  const start = Date.UTC(2026, 11, 19, 10, 0, 0);
-  const end = start + 60 * 60 * 1000;
-  const config = calculateXAxisConfig([start, end]);
-  assert.equal(config.interval, 0);
-  assert.equal(config.domain[0], start);
-  assert.ok(config.domain[1] >= end + 60 * 60 * 1000);
-  assert.deepEqual(calculateXAxisConfig([]), { interval: "preserveStartEnd" });
+const MIN = 60 * 1000;
+const HOUR = 60 * MIN;
+const T0 = Date.UTC(2026, 11, 19, 10, 0, 0);
+
+test("getDataDomain extends 60 minutes past the last reading", () => {
+  assert.equal(getDataDomain([]), null);
+  assert.deepEqual(getDataDomain([T0, T0 + HOUR]), {
+    start: T0,
+    end: T0 + 2 * HOUR,
+  });
+});
+
+test("calculateXAxisConfig places aligned ticks inside the range", () => {
+  const config = calculateXAxisConfig({ start: T0, end: T0 + 3 * HOUR });
+  assert.deepEqual(config.domain, [T0, T0 + 3 * HOUR]);
+  assert.deepEqual(config.ticks, [T0 + HOUR, T0 + 2 * HOUR, T0 + 3 * HOUR]);
+  const zoomed = calculateXAxisConfig({ start: T0, end: T0 + 30 * MIN });
+  assert.deepEqual(zoomed.ticks, [T0 + 10 * MIN, T0 + 20 * MIN, T0 + 30 * MIN]);
+});
+
+test("zoom starts on full history and follows the newest data", () => {
+  const domain = { start: T0, end: T0 + 10 * HOUR };
+  assert.deepEqual(resolveWindow(INITIAL_ZOOM, domain), domain);
+  assert.equal(isFullyZoomedOut(INITIAL_ZOOM, domain), true);
+  const zoomedIn = zoomBy(INITIAL_ZOOM, domain, 2);
+  assert.deepEqual(zoomedIn, { start: null, duration: 5 * HOUR });
+  assert.deepEqual(resolveWindow(zoomedIn, domain), {
+    start: T0 + 5 * HOUR,
+    end: T0 + 10 * HOUR,
+  });
+});
+
+test("zoomBy keeps the anchor in place and clamps to limits", () => {
+  const domain = { start: T0, end: T0 + 10 * HOUR };
+  const anchored = zoomBy(INITIAL_ZOOM, domain, 2, T0 + 2 * HOUR);
+  assert.deepEqual(anchored, { start: T0 + HOUR, duration: 5 * HOUR });
+  const tiny = zoomBy(anchored, domain, 1000);
+  assert.equal(tiny.duration, 30 * MIN);
+  assert.equal(isFullyZoomedIn(tiny, domain), true);
+  assert.deepEqual(zoomBy(tiny, domain, 0.0001), INITIAL_ZOOM);
+  assert.equal(zoomBy(anchored, domain, Number.NaN), anchored);
+});
+
+test("panBy clamps to the domain and resumes following at the end", () => {
+  const domain = { start: T0, end: T0 + 10 * HOUR };
+  const window = { start: T0 + HOUR, duration: 2 * HOUR };
+  assert.deepEqual(panBy(window, domain, -5 * HOUR), {
+    start: T0,
+    duration: 2 * HOUR,
+  });
+  assert.deepEqual(panBy(window, domain, 30 * MIN), {
+    start: T0 + 90 * MIN,
+    duration: 2 * HOUR,
+  });
+  assert.deepEqual(panBy(window, domain, 20 * HOUR), {
+    start: null,
+    duration: 2 * HOUR,
+  });
+});
+
+test("formatDuration rounds to 5 minutes", () => {
+  assert.equal(formatDuration(30 * MIN), "30m");
+  assert.equal(formatDuration(3 * HOUR), "3h");
+  assert.equal(formatDuration(3 * HOUR + 31 * MIN), "3h 30m");
 });
 
 test("calculateYAxisConfig pads and snaps to tick interval", () => {

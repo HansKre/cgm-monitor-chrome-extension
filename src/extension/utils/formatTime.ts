@@ -14,3 +14,12 @@ export const formatTime24hWithSeconds = (date: Date): string =>
     second: "2-digit",
     hour12: false,
   });
+
+/** Formats a duration as "45m", "3h" or "3h 30m", rounded to 5 minutes. */
+export const formatDuration = (ms: number): string => {
+  const totalMinutes = Math.round(ms / 300_000) * 5;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours === 0) return `${minutes}m`;
+  return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
+};

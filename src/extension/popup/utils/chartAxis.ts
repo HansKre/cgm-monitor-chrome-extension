@@ -1,14 +1,14 @@
 import { Y_AXIS_CONFIG } from "../../config/glucoseConfig";
+import type { TimeRange } from "./chartZoom";
 
-const HOUR_MS = 60 * 60 * 1000;
-const PROJECTION_SPAN_MS = HOUR_MS;
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
 const DEFAULT_Y_DOMAIN: [number, number] = [0, 350];
 const DEFAULT_Y_TICKS = [0, 50, 100, 150, 200, 250, 300, 350];
 
 export type XAxisConfig = {
-  ticks?: number[];
-  interval: 0 | "preserveStartEnd";
-  domain?: [number, number];
+  ticks: number[];
+  domain: [number, number];
 };
 
 export type YAxisConfig = {
@@ -16,8 +16,10 @@ export type YAxisConfig = {
   ticks: number[];
 };
 
-/** Tick spacing chosen to keep 4–6 labels in the popup width. */
+/** Tick spacing chosen to keep 3–6 labels in the popup width at every zoom level. */
 export const getTickIntervalMs = (timeSpanHours: number): number => {
+  if (timeSpanHours <= 0.75) return 10 * MINUTE_MS;
+  if (timeSpanHours <= 1.25) return 15 * MINUTE_MS;
   if (timeSpanHours <= 2) return HOUR_MS / 2;
   if (timeSpanHours <= 6) return HOUR_MS;
   if (timeSpanHours <= 12) return 2 * HOUR_MS;
@@ -25,36 +27,20 @@ export const getTickIntervalMs = (timeSpanHours: number): number => {
   return 4 * HOUR_MS;
 };
 
-/**
- * X-axis ticks/domain for the given actual (non-projected) timestamps.
- * The domain extends 60 minutes past the last reading to fit the projection.
- */
-export const calculateXAxisConfig = (actualTimes: number[]): XAxisConfig => {
-  if (actualTimes.length === 0) {
-    return { interval: "preserveStartEnd" };
-  }
-
-  const minTime = Math.min(...actualTimes);
-  const maxTime = Math.max(...actualTimes);
-  const tickIntervalMs = getTickIntervalMs((maxTime - minTime) / HOUR_MS);
-  const roundedMinTime = Math.floor(minTime / tickIntervalMs) * tickIntervalMs;
-  const roundedMaxTime = Math.ceil(maxTime / tickIntervalMs) * tickIntervalMs;
+/** X-axis domain and clock-aligned ticks for the visible time range. */
+export const calculateXAxisConfig = (range: TimeRange): XAxisConfig => {
+  const tickIntervalMs = getTickIntervalMs((range.end - range.start) / HOUR_MS);
+  // Keep the leftmost label clear of the axis edge so it is not clipped
+  const firstTick =
+    Math.ceil((range.start + tickIntervalMs / 4) / tickIntervalMs) *
+    tickIntervalMs;
 
   const ticks: number[] = [];
-  for (
-    let tick = roundedMinTime;
-    tick <= roundedMaxTime;
-    tick += tickIntervalMs
-  ) {
+  for (let tick = firstTick; tick <= range.end; tick += tickIntervalMs) {
     ticks.push(tick);
   }
 
-  return {
-    // Drop the first tick to avoid a clipped leftmost label
-    ticks: ticks.slice(1),
-    interval: 0,
-    domain: [minTime, Math.max(roundedMaxTime, maxTime + PROJECTION_SPAN_MS)],
-  };
+  return { ticks, domain: [range.start, range.end] };
 };
 
 /** Y-axis domain/ticks padded around all plotted values, snapped to the tick interval. */
