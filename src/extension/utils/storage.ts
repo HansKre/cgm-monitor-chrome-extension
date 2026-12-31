@@ -14,6 +14,7 @@ export type StoredData = {
   glucoseData?: GlucoseData[];
   theme?: Theme;
   riseBaselineRatePer10Min?: number;
+  fallBaselineRatePer10Min?: number;
   riseDeviationThresholdPercent?: number;
   lastError?: string;
   lastErrorTime?: number;
@@ -68,6 +69,7 @@ const STORED_DATA_VALIDATORS: Record<
   glucoseData: isGlucoseDataArray,
   theme: isTheme,
   riseBaselineRatePer10Min: (v) => isFiniteNumber(v) && v >= 4 && v <= 25,
+  fallBaselineRatePer10Min: (v) => isFiniteNumber(v) && v >= 4 && v <= 25,
   riseDeviationThresholdPercent: (v) => isFiniteNumber(v) && v >= 5 && v <= 100,
   lastError: isString,
   lastErrorTime: isFiniteNumber,

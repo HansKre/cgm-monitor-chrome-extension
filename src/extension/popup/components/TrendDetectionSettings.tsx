@@ -1,27 +1,37 @@
 import React from "react";
 import { useTheme } from "../contexts/ThemeContext";
-import { useRiseSettings } from "../hooks/useRiseSettings";
+import { useTrendSettings } from "../hooks/useTrendSettings";
 import {
-  DEFAULT_RISE_CONFIG,
-  RISE_BASELINE_BOUNDS,
-  RISE_DEVIATION_BOUNDS,
+  DEFAULT_TREND_CONFIG,
+  TREND_BASELINE_BOUNDS,
+  TREND_DEVIATION_BOUNDS,
   getOvershootTriggerRate,
-} from "../utils/riseDetection";
+} from "../utils/trendDetection";
 
-/** Settings card for the expected rise rate and overshoot threshold. */
-export const RiseDetectionSettings: React.FC = () => {
+/** Settings card for expected rise/fall rates and the shared overshoot threshold. */
+export const TrendDetectionSettings: React.FC = () => {
   const { themeColors } = useTheme();
-  const { config, setBaselineRate, setDeviationThreshold, resetDefaults } =
-    useRiseSettings();
-  const triggerRate = getOvershootTriggerRate(config).toFixed(1);
+  const {
+    config,
+    setRiseBaselineRate,
+    setFallBaselineRate,
+    setDeviationThreshold,
+    resetDefaults,
+  } = useTrendSettings();
+
+  const riseTrigger = getOvershootTriggerRate(config, "rising").toFixed(1);
+  const fallTrigger = getOvershootTriggerRate(config, "falling").toFixed(1);
   const isDefault =
-    config.baselineRatePer10Min === DEFAULT_RISE_CONFIG.baselineRatePer10Min &&
+    config.riseBaselineRatePer10Min ===
+      DEFAULT_TREND_CONFIG.riseBaselineRatePer10Min &&
+    config.fallBaselineRatePer10Min ===
+      DEFAULT_TREND_CONFIG.fallBaselineRatePer10Min &&
     config.deviationThresholdPercent ===
-      DEFAULT_RISE_CONFIG.deviationThresholdPercent;
+      DEFAULT_TREND_CONFIG.deviationThresholdPercent;
 
   return (
     <div
-      data-testid="rise-detection-settings"
+      data-testid="trend-detection-settings"
       style={{
         marginTop: "4px",
         marginBottom: "20px",
@@ -46,11 +56,11 @@ export const RiseDetectionSettings: React.FC = () => {
             color: themeColors.text.primary,
           }}
         >
-          Rise Detection
+          Trend Detection
         </span>
         {!isDefault && (
           <button
-            data-testid="rise-settings-reset"
+            data-testid="trend-settings-reset"
             type="button"
             onClick={resetDefaults}
             style={{
@@ -77,7 +87,7 @@ export const RiseDetectionSettings: React.FC = () => {
             color: themeColors.text.secondary,
           }}
         >
-          <label htmlFor="rise-baseline-input">Expected Rate</label>
+          <label htmlFor="rise-baseline-input">Expected Rise Rate</label>
           <span
             data-testid="rise-baseline-value"
             style={{
@@ -85,18 +95,52 @@ export const RiseDetectionSettings: React.FC = () => {
               fontVariantNumeric: "tabular-nums",
             }}
           >
-            {config.baselineRatePer10Min} mg/dL / 10 min
+            {config.riseBaselineRatePer10Min} mg/dL / 10 min
           </span>
         </div>
         <input
           id="rise-baseline-input"
           data-testid="rise-baseline-input"
           type="range"
-          min={RISE_BASELINE_BOUNDS.min}
-          max={RISE_BASELINE_BOUNDS.max}
+          min={TREND_BASELINE_BOUNDS.min}
+          max={TREND_BASELINE_BOUNDS.max}
           step={1}
-          value={config.baselineRatePer10Min}
-          onChange={(e) => setBaselineRate(Number(e.target.value))}
+          value={config.riseBaselineRatePer10Min}
+          onChange={(e) => setRiseBaselineRate(Number(e.target.value))}
+          style={{ width: "100%" }}
+        />
+      </div>
+
+      <div style={{ marginBottom: "10px" }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            fontSize: "12px",
+            marginBottom: "4px",
+            color: themeColors.text.secondary,
+          }}
+        >
+          <label htmlFor="fall-baseline-input">Expected Fall Rate</label>
+          <span
+            data-testid="fall-baseline-value"
+            style={{
+              color: themeColors.text.primary,
+              fontVariantNumeric: "tabular-nums",
+            }}
+          >
+            {config.fallBaselineRatePer10Min} mg/dL / 10 min
+          </span>
+        </div>
+        <input
+          id="fall-baseline-input"
+          data-testid="fall-baseline-input"
+          type="range"
+          min={TREND_BASELINE_BOUNDS.min}
+          max={TREND_BASELINE_BOUNDS.max}
+          step={1}
+          value={config.fallBaselineRatePer10Min}
+          onChange={(e) => setFallBaselineRate(Number(e.target.value))}
           style={{ width: "100%" }}
         />
       </div>
@@ -126,8 +170,8 @@ export const RiseDetectionSettings: React.FC = () => {
           id="rise-deviation-input"
           data-testid="rise-deviation-input"
           type="range"
-          min={RISE_DEVIATION_BOUNDS.min}
-          max={RISE_DEVIATION_BOUNDS.max}
+          min={TREND_DEVIATION_BOUNDS.min}
+          max={TREND_DEVIATION_BOUNDS.max}
           step={5}
           value={config.deviationThresholdPercent}
           onChange={(e) => setDeviationThreshold(Number(e.target.value))}
@@ -136,7 +180,7 @@ export const RiseDetectionSettings: React.FC = () => {
       </div>
 
       <p
-        data-testid="rise-trigger-summary"
+        data-testid="trend-trigger-summary"
         style={{
           fontSize: "11px",
           color: themeColors.text.secondary,
@@ -144,8 +188,8 @@ export const RiseDetectionSettings: React.FC = () => {
           margin: 0,
         }}
       >
-        Draws a second expected-trend line when a sustained rise (≥ 15 min)
-        exceeds {triggerRate} mg/dL / 10 min.
+        Draws an expected-trend line above +{riseTrigger} (rise) or -
+        {fallTrigger} (fall) mg/dL / 10 min.
       </p>
     </div>
   );

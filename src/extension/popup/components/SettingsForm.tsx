@@ -3,8 +3,8 @@ import type { Credentials } from "../../messages";
 import type { SaveMessage } from "../hooks/useCredentials";
 import { CredentialsForm } from "./CredentialsForm";
 import { CredentialsStorageInfo } from "./CredentialsStorageInfo";
-import { RiseDetectionSettings } from "./RiseDetectionSettings";
 import { SettingsDisclaimer } from "./SettingsDisclaimer";
+import { TrendDetectionSettings } from "./TrendDetectionSettings";
 import { ThemeToggle } from "./ThemeToggle";
 
 type Props = {
@@ -22,6 +22,6 @@ export const SettingsForm: React.FC<Props> = (props) => (
     <CredentialsStorageInfo />
     <CredentialsForm {...props} />
     <ThemeToggle />
-    <RiseDetectionSettings />
+    <TrendDetectionSettings />
   </div>
 );
