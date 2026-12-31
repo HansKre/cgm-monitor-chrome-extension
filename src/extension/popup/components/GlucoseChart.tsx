@@ -11,15 +11,15 @@ import type { GlucoseData } from "../../../types";
 import { getThemeAwareChartStyles } from "../config/themeConfig";
 import { useTheme } from "../contexts/ThemeContext";
 import { useChartZoom } from "../hooks/useChartZoom";
-import { useRiseSettings } from "../hooks/useRiseSettings";
 import { useSlopeLine } from "../hooks/useSlopeLine";
+import { useTrendSettings } from "../hooks/useTrendSettings";
 import { exportChartAsPng } from "../utils/chartPngExporter";
 import { formatChartData, toChartReadings } from "../utils/glucoseUtils";
 import type { ChartDataPoint } from "../utils/glucoseUtils";
 import { calculateXAxisConfig, calculateYAxisConfig } from "../utils/chartAxis";
 import { getDataDomain } from "../utils/chartZoom";
 import type { TimeRange } from "../utils/chartZoom";
-import { findLatestVisibleRise } from "../utils/riseDetection";
+import { findVisibleTrends } from "../utils/trendDetection";
 import type { ChartPoint } from "../utils/slopeLine";
 import { formatTime24h } from "../../utils/formatTime";
 import { ChartInteractionLayer } from "./ChartInteractionLayer";
@@ -32,9 +32,9 @@ import { GlucoseLines } from "./GlucoseLines";
 import { GlucoseTooltip } from "./GlucoseTooltip";
 import { PickedPointsLayer } from "./PickedPointsLayer";
 import { ReferenceElements } from "./ReferenceElements";
-import { RiseAnalysisLayer } from "./RiseAnalysisLayer";
 import { SlopeLineControls } from "./SlopeLineControls";
 import { SlopeLineLayer } from "./SlopeLineLayer";
+import { TrendAnalysisLayer } from "./TrendAnalysisLayer";
 import { ZoomControls } from "./ZoomControls";
 
 type ExportProps = {
@@ -106,11 +106,11 @@ const GlucoseChartContent: React.FC<ContentProps> = ({
   const zoom = useChartZoom(dataDomain);
   const { visibleWindow } = zoom;
   const slope = useSlopeLine(readings, visibleWindow);
-  const { config: riseConfig } = useRiseSettings();
-  const riseAnalysis =
+  const { config: trendConfig } = useTrendSettings();
+  const visibleTrends =
     slope.line === null && slope.pickedPoints === null
-      ? findLatestVisibleRise(readings, visibleWindow, riseConfig)
-      : null;
+      ? findVisibleTrends(readings, visibleWindow, trendConfig)
+      : [];
   const [isDraggingSlope, setIsDraggingSlope] = useState(false);
   const suppressTooltip = isDraggingSlope && slope.line !== null;
 
@@ -238,7 +238,9 @@ const GlucoseChartContent: React.FC<ContentProps> = ({
 
             <GlucoseLines data={data} currentValue={currentValue} />
             <ReferenceElements data={data} />
-            {riseAnalysis && <RiseAnalysisLayer analysis={riseAnalysis} />}
+            {visibleTrends.length > 0 && (
+              <TrendAnalysisLayer trends={visibleTrends} />
+            )}
             <ChartInteractionLayer
               onZoom={zoom.zoomAt}
               onScroll={zoom.scroll}
@@ -261,7 +263,7 @@ const GlucoseChartContent: React.FC<ContentProps> = ({
         currentValue={currentValue}
         line={slope.line}
         pickedPoints={slope.pickedPoints}
-        riseAnalysis={riseAnalysis}
+        trends={visibleTrends}
         onRemoveLine={slope.clearLine}
         onCancelPicking={slope.cancelPicking}
       />

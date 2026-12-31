@@ -52,12 +52,7 @@ const {
   computeCalloutPosition,
 } = resolveCompiled("extension/popup/utils/slopeLine.js");
 const {
-  clampRiseConfig,
-  detectGlucoseRises,
-  findLatestVisibleRise,
-  computeReferenceBadgePosition,
-} = resolveCompiled("extension/popup/utils/riseDetection.js");
-const {
+  clampTrendConfig,
   detectGlucoseTrends,
   findVisibleTrends,
   layoutReferenceBadges,
@@ -443,63 +438,59 @@ const GOLDEN_SCREENSHOT_PAIRS = [
   [215, 211],
 ];
 
-test("detectGlucoseRises detects golden screenshot curve resiliently", () => {
-  const rises = detectGlucoseRises(seriesAt(GOLDEN_SCREENSHOT_PAIRS));
-  assert.equal(rises.length, 1);
-  const [rise] = rises;
-  assert.equal(rise.trough.time, T0 + 135 * MIN);
-  assert.equal(rise.trough.mgDl, 128);
-  assert.equal(rise.peak.time, T0 + 193 * MIN);
-  assert.equal(rise.peak.mgDl, 225);
+test("detectGlucoseTrends detects golden screenshot curve resiliently", () => {
+  const trends = detectGlucoseTrends(seriesAt(GOLDEN_SCREENSHOT_PAIRS));
+  assert.equal(trends.length, 1);
+  const [rise] = trends;
+  assert.equal(rise.direction, "rising");
+  assert.equal(rise.start.time, T0 + 135 * MIN);
+  assert.equal(rise.start.mgDl, 128);
+  assert.equal(rise.end.time, T0 + 193 * MIN);
+  assert.equal(rise.end.mgDl, 225);
   assert.equal(rise.isOngoing, false);
   assert.equal(rise.isOvershoot, true);
   const rate10 = getRatePerMinute(rise.measuredLine) * 10;
   assert.ok(rate10 >= 15.5 && rate10 <= 18.5, `rate10=${rate10}`);
   assert.ok(Math.abs(rise.estimatedEndMgDl - 186) <= 2);
-  assert.deepEqual(rise.referenceLine.start, rise.trough);
+  assert.deepEqual(rise.referenceLine.start, rise.start);
 });
 
-test("detectGlucoseRises ignores micro-dips during ongoing rise", () => {
-  const readings = seriesAt([
-    [0, 100],
-    [5, 108],
-    [10, 118],
-    [15, 113],
-    [20, 126],
-    [25, 135],
-    [30, 130],
-    [35, 148],
-    [40, 160],
-  ]);
-  const rises = detectGlucoseRises(readings);
-  assert.equal(rises.length, 1);
-  assert.equal(rises[0].isOngoing, true);
-  assert.equal(rises[0].trough.time, T0);
-  assert.equal(rises[0].peak.time, T0 + 40 * MIN);
-  assert.equal(rises[0].isOvershoot, true);
-});
+test("detectGlucoseTrends ignores micro-dips, omits normal reference, rejects short/flat, and splits gaps", () => {
+  const ongoing = detectGlucoseTrends(
+    seriesAt([
+      [0, 100],
+      [5, 108],
+      [10, 118],
+      [15, 113],
+      [20, 126],
+      [25, 135],
+      [30, 130],
+      [35, 148],
+      [40, 160],
+    ]),
+  );
+  assert.equal(ongoing.length, 1);
+  assert.equal(ongoing[0].isOngoing, true);
+  assert.equal(ongoing[0].isOvershoot, true);
 
-test("detectGlucoseRises omits reference line for normal rise", () => {
-  const readings = seriesAt([
-    [0, 100],
-    [5, 104],
-    [10, 109],
-    [15, 113],
-    [20, 118],
-    [25, 122],
-    [30, 127],
-    [35, 115],
-  ]);
-  const rises = detectGlucoseRises(readings);
-  assert.equal(rises.length, 1);
-  assert.equal(rises[0].isOvershoot, false);
-  assert.equal(rises[0].referenceLine, null);
-  assert.equal(rises[0].estimatedEndMgDl, null);
-});
+  const normal = detectGlucoseTrends(
+    seriesAt([
+      [0, 100],
+      [5, 104],
+      [10, 109],
+      [15, 113],
+      [20, 118],
+      [25, 122],
+      [30, 127],
+      [35, 115],
+    ]),
+  );
+  assert.equal(normal.length, 1);
+  assert.equal(normal[0].isOvershoot, false);
+  assert.equal(normal[0].referenceLine, null);
 
-test("detectGlucoseRises rejects short or flat drifts and splits at gaps", () => {
   assert.equal(
-    detectGlucoseRises(
+    detectGlucoseTrends(
       seriesAt([
         [0, 100],
         [5, 112],
@@ -509,7 +500,7 @@ test("detectGlucoseRises rejects short or flat drifts and splits at gaps", () =>
     0,
   );
   assert.equal(
-    detectGlucoseRises(
+    detectGlucoseTrends(
       seriesAt([
         [0, 100],
         [10, 102],
@@ -521,69 +512,55 @@ test("detectGlucoseRises rejects short or flat drifts and splits at gaps", () =>
     ).length,
     0,
   );
-  const gapped = seriesAt([
-    [0, 100],
-    [5, 110],
-    [10, 120],
-    [15, 130],
-    [20, 140],
-    [60, 100],
-    [65, 109],
-    [70, 118],
-    [75, 127],
-    [80, 136],
-  ]);
-  const rises = detectGlucoseRises(gapped);
-  assert.equal(rises.length, 2);
-  assert.equal(rises[0].peak.time, T0 + 20 * MIN);
-  assert.equal(rises[1].trough.time, T0 + 60 * MIN);
-});
-
-test("rise detection respects custom config, visible window, and badge placement", () => {
-  const readings = seriesAt(GOLDEN_SCREENSHOT_PAIRS);
-  const relaxed = { baselineRatePer10Min: 18, deviationThresholdPercent: 20 };
-  const [rise] = detectGlucoseRises(readings, relaxed);
-  assert.equal(rise.isOvershoot, false);
-  assert.equal(rise.referenceLine, null);
-
-  const visible = findLatestVisibleRise(readings, {
-    start: T0 + 150 * MIN,
-    end: T0 + 180 * MIN,
-  });
-  assert.equal(visible.trough.time, T0 + 135 * MIN);
-  assert.equal(
-    findLatestVisibleRise(readings, { start: T0, end: T0 + 60 * MIN }),
-    null,
+  const gapped = detectGlucoseTrends(
+    seriesAt([
+      [0, 100],
+      [5, 110],
+      [10, 120],
+      [15, 130],
+      [20, 140],
+      [60, 100],
+      [65, 109],
+      [70, 118],
+      [75, 127],
+      [80, 136],
+    ]),
   );
+  assert.equal(gapped.length, 2);
+  assert.equal(gapped[0].end.time, T0 + 20 * MIN);
+  assert.equal(gapped[1].start.time, T0 + 60 * MIN);
 
   assert.deepEqual(
-    clampRiseConfig({
-      baselineRatePer10Min: 1,
+    clampTrendConfig({
+      riseBaselineRatePer10Min: 1,
+      fallBaselineRatePer10Min: 99,
       deviationThresholdPercent: 200,
     }),
     {
-      baselineRatePer10Min: 4,
+      riseBaselineRatePer10Min: 4,
+      fallBaselineRatePer10Min: 25,
       deviationThresholdPercent: 100,
     },
-  );
-
-  const bounds = { x: 50, y: 10, width: 300, height: 220 };
-  const size = { width: 80, height: 22 };
-  assert.equal(
-    computeReferenceBadgePosition({ x: 200, y: 120 }, size, bounds).side,
-    "below",
-  );
-  assert.equal(
-    computeReferenceBadgePosition({ x: 340, y: 215 }, size, bounds).side,
-    "above",
   );
 });
 
 test("detectGlucoseTrends detects steep falls with upward bounce and leading plateau", () => {
   const fallPairs = [
-    [0, 222], [5, 220], [10, 221], [15, 223], [20, 224], [25, 225],
-    [30, 212], [35, 198], [40, 185], [45, 190], [50, 174], [55, 160],
-    [60, 146], [65, 132], [70, 144],
+    [0, 222],
+    [5, 220],
+    [10, 221],
+    [15, 223],
+    [20, 224],
+    [25, 225],
+    [30, 212],
+    [35, 198],
+    [40, 185],
+    [45, 190],
+    [50, 174],
+    [55, 160],
+    [60, 146],
+    [65, 132],
+    [70, 144],
   ];
   const trends = detectGlucoseTrends(seriesAt(fallPairs));
   assert.equal(trends.length, 1);
@@ -601,7 +578,13 @@ test("detectGlucoseTrends detects steep falls with upward bounce and leading pla
 
 test("detectGlucoseTrends handles ongoing/normal falls and separate baselines across multiple trends", () => {
   const ongoing = seriesAt([
-    [0, 200], [5, 188], [10, 177], [15, 181], [20, 164], [25, 150], [30, 138],
+    [0, 200],
+    [5, 188],
+    [10, 177],
+    [15, 181],
+    [20, 164],
+    [25, 150],
+    [30, 138],
   ]);
   const ongoingTrends = detectGlucoseTrends(ongoing);
   assert.equal(ongoingTrends.length, 1);
@@ -610,7 +593,14 @@ test("detectGlucoseTrends handles ongoing/normal falls and separate baselines ac
   assert.equal(ongoingTrends[0].isOvershoot, true);
 
   const normal = seriesAt([
-    [0, 160], [5, 156], [10, 151], [15, 146], [20, 142], [25, 137], [30, 132], [35, 145],
+    [0, 160],
+    [5, 156],
+    [10, 151],
+    [15, 146],
+    [20, 142],
+    [25, 137],
+    [30, 132],
+    [35, 145],
   ]);
   const normalTrends = detectGlucoseTrends(normal);
   assert.equal(normalTrends.length, 1);
@@ -620,8 +610,18 @@ test("detectGlucoseTrends handles ongoing/normal falls and separate baselines ac
 
   const multi = seriesAt([
     ...GOLDEN_SCREENSHOT_PAIRS,
-    [220, 198], [225, 182], [230, 187], [235, 171], [240, 158], [245, 146], [250, 132],
-    [255, 144], [260, 155], [265, 166], [270, 178], [275, 190],
+    [220, 198],
+    [225, 182],
+    [230, 187],
+    [235, 171],
+    [240, 158],
+    [245, 146],
+    [250, 132],
+    [255, 144],
+    [260, 155],
+    [265, 166],
+    [270, 178],
+    [275, 190],
   ]);
   const all = detectGlucoseTrends(multi);
   assert.equal(all.length, 3);

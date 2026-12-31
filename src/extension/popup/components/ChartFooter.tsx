@@ -1,26 +1,26 @@
 import React from "react";
 import type { ChartPoint, SlopeLine } from "../utils/slopeLine";
-import type { RiseAnalysis } from "../utils/riseDetection";
+import type { TrendAnalysis } from "../utils/trendDetection";
 import { ChartLegend } from "./ChartLegend";
 import { PointPickerHint } from "./PointPickerHint";
-import { RiseAnalysisBadge } from "./RiseAnalysisBadge";
 import { SlopeRateBadge } from "./SlopeRateBadge";
+import { TrendAnalysisBadge } from "./TrendAnalysisBadge";
 
 type Props = {
   currentValue?: number;
   line: SlopeLine | null;
   pickedPoints: ChartPoint[] | null;
-  riseAnalysis?: RiseAnalysis | null;
+  trends?: TrendAnalysis[];
   onRemoveLine: () => void;
   onCancelPicking: () => void;
 };
 
-/** Below the chart: picking hint, slope rate, or optional rise summary + legend. */
+/** Below the chart: picking hint, slope rate, or optional trend summary + legend. */
 export const ChartFooter: React.FC<Props> = ({
   currentValue,
   line,
   pickedPoints,
-  riseAnalysis = null,
+  trends = [],
   onRemoveLine,
   onCancelPicking,
 }) => {
@@ -35,7 +35,7 @@ export const ChartFooter: React.FC<Props> = ({
   if (line) return <SlopeRateBadge line={line} onRemove={onRemoveLine} />;
   return (
     <div data-testid="chart-footer">
-      {riseAnalysis && <RiseAnalysisBadge analysis={riseAnalysis} />}
+      {trends.length > 0 && <TrendAnalysisBadge trends={trends} />}
       <ChartLegend currentValue={currentValue} />
     </div>
   );
