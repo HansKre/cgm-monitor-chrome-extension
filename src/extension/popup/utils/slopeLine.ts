@@ -144,3 +144,53 @@ export const dragLine = (
   };
   return getLineDuration(next) >= MIN_SLOPE_SPAN_MS ? next : null;
 };
+
+export type ScreenPoint = { x: number; y: number };
+export type CalloutSize = { width: number; height: number };
+export type CalloutBounds = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+export type CalloutPlacement = {
+  x: number;
+  y: number;
+  side: "above" | "below";
+};
+
+const CALLOUT_GAP_ABOVE = 16;
+const CALLOUT_GAP_BELOW = 24;
+const CALLOUT_EDGE_PADDING = 4;
+const CALLOUT_MIN_TOP_Y = 2;
+
+/** Returns the line's endpoints in chronological order (earlier first). */
+export const getOrderedEndpoints = (
+  line: SlopeLine,
+): { earlier: ChartPoint; later: ChartPoint } =>
+  line.start.time <= line.end.time
+    ? { earlier: line.start, later: line.end }
+    : { earlier: line.end, later: line.start };
+
+/** Places a drag callout above the handle, flipping below near the top edge and clamping X. */
+export const computeCalloutPosition = (
+  handle: ScreenPoint,
+  size: CalloutSize,
+  bounds: CalloutBounds,
+): CalloutPlacement => {
+  const aboveY = handle.y - CALLOUT_GAP_ABOVE - size.height;
+  const side: "above" | "below" =
+    aboveY >= CALLOUT_MIN_TOP_Y ? "above" : "below";
+  const maxY = bounds.y + bounds.height - size.height - CALLOUT_EDGE_PADDING;
+  const y =
+    side === "above" ? aboveY : Math.min(maxY, handle.y + CALLOUT_GAP_BELOW);
+
+  const minX = bounds.x + CALLOUT_EDGE_PADDING;
+  const maxX = Math.max(
+    minX,
+    bounds.x + bounds.width - size.width - CALLOUT_EDGE_PADDING,
+  );
+  const x = Math.min(maxX, Math.max(minX, handle.x - size.width / 2));
+
+  return { x, y, side };
+};

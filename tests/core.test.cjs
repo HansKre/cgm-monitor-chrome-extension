@@ -48,6 +48,8 @@ const {
   placeLine,
   fitLine,
   dragLine,
+  getOrderedEndpoints,
+  computeCalloutPosition,
 } = resolveCompiled("extension/popup/utils/slopeLine.js");
 const { formatDuration } = resolveCompiled("extension/utils/formatTime.js");
 const { linearRegression } = resolveCompiled(
@@ -334,6 +336,52 @@ test("dragLine moves one or both endpoints", () => {
     end: { time: T0 + 15 * MIN, mgDl: 130 },
   });
   assert.equal(dragLine(line, "start", { time: 10 * MIN, mgDl: 0 }), null);
+});
+
+test("getOrderedEndpoints orders endpoints chronologically", () => {
+  const normal = {
+    start: { time: T0, mgDl: 100 },
+    end: { time: T0 + 10 * MIN, mgDl: 150 },
+  };
+  assert.deepEqual(getOrderedEndpoints(normal), {
+    earlier: normal.start,
+    later: normal.end,
+  });
+
+  const reversed = { start: normal.end, end: normal.start };
+  assert.deepEqual(getOrderedEndpoints(reversed), {
+    earlier: normal.start,
+    later: normal.end,
+  });
+});
+
+test("computeCalloutPosition places above, clamps X, and flips below near top", () => {
+  const bounds = { x: 50, y: 10, width: 300, height: 220 };
+  const size = { width: 100, height: 24 };
+
+  assert.deepEqual(computeCalloutPosition({ x: 200, y: 120 }, size, bounds), {
+    x: 150,
+    y: 80,
+    side: "above",
+  });
+
+  assert.deepEqual(computeCalloutPosition({ x: 60, y: 120 }, size, bounds), {
+    x: 54,
+    y: 80,
+    side: "above",
+  });
+
+  assert.deepEqual(computeCalloutPosition({ x: 340, y: 120 }, size, bounds), {
+    x: 246,
+    y: 80,
+    side: "above",
+  });
+
+  assert.deepEqual(computeCalloutPosition({ x: 200, y: 20 }, size, bounds), {
+    x: 150,
+    y: 44,
+    side: "below",
+  });
 });
 
 test("formatDuration rounds to 5 minutes", () => {
