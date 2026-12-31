@@ -8,6 +8,7 @@ type Props = {
   position: PixelPoint;
   color: string;
   fill: string;
+  isDragging?: boolean;
   onPointerDown: (
     handle: SlopeHandle,
     event: React.PointerEvent<SVGGElement>,
@@ -26,6 +27,7 @@ export const SlopeLineHandle: React.FC<Props> = ({
   position,
   color,
   fill,
+  isDragging = false,
   onPointerDown,
 }) => {
   const { handleRadius, handleHitRadius } = CHART_STYLES.slopeLine;
@@ -44,6 +46,16 @@ export const SlopeLineHandle: React.FC<Props> = ({
         r={handleHitRadius}
         fill="transparent"
       />
+      {isDragging && (
+        <circle
+          cx={position.x}
+          cy={position.y}
+          r={handleRadius + 4}
+          fill={color}
+          fillOpacity={0.2}
+          pointerEvents="none"
+        />
+      )}
       <circle
         cx={position.x}
         cy={position.y}

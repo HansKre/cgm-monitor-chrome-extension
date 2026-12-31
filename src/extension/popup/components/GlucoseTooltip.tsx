@@ -13,6 +13,7 @@ type TooltipEntry = {
 type Props = {
   active?: boolean;
   payload?: ReadonlyArray<TooltipEntry>;
+  hidden?: boolean;
 };
 
 type RowProps = {
@@ -31,11 +32,15 @@ const TooltipRow: React.FC<RowProps> = ({ label, value, color }) =>
     </p>
   );
 
-export const GlucoseTooltip: React.FC<Props> = ({ active, payload }) => {
+export const GlucoseTooltip: React.FC<Props> = ({
+  active,
+  payload,
+  hidden = false,
+}) => {
   const { resolvedTheme, themeColors } = useTheme();
   const themeChartStyles = getThemeAwareChartStyles(resolvedTheme);
 
-  if (!active || !payload?.length) return null;
+  if (hidden || !active || !payload?.length) return null;
 
   const rawPoint = payload[0]?.payload;
   const point = isChartDataPoint(rawPoint) ? rawPoint : undefined;

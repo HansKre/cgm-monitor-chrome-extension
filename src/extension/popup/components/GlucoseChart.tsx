@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import {
   CartesianGrid,
   ComposedChart,
@@ -103,6 +103,8 @@ const GlucoseChartContent: React.FC<ContentProps> = ({
   const zoom = useChartZoom(dataDomain);
   const { visibleWindow } = zoom;
   const slope = useSlopeLine(readings, visibleWindow);
+  const [isDraggingSlope, setIsDraggingSlope] = useState(false);
+  const suppressTooltip = isDraggingSlope && slope.line !== null;
 
   const xAxisConfig = calculateXAxisConfig(visibleWindow);
   const yAxisConfig = calculateYAxisConfig(
@@ -224,7 +226,7 @@ const GlucoseChartContent: React.FC<ContentProps> = ({
                 offset: 6,
               }}
             />
-            <Tooltip content={<GlucoseTooltip />} />
+            <Tooltip content={<GlucoseTooltip hidden={suppressTooltip} />} />
 
             <GlucoseLines data={data} currentValue={currentValue} />
             <ReferenceElements data={data} />
@@ -237,7 +239,11 @@ const GlucoseChartContent: React.FC<ContentProps> = ({
               <PickedPointsLayer points={slope.pickedPoints} />
             )}
             {slope.line && (
-              <SlopeLineLayer line={slope.line} onChange={slope.setLine} />
+              <SlopeLineLayer
+                line={slope.line}
+                onChange={slope.setLine}
+                onDraggingChange={setIsDraggingSlope}
+              />
             )}
           </ComposedChart>
         </ResponsiveContainer>

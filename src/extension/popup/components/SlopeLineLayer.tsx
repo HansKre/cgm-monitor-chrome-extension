@@ -1,4 +1,4 @@
-import React, { useId, useRef } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ZIndexLayer } from "recharts";
 import { CHART_STYLES } from "../../config/glucoseConfig";
 import { CHART_LAYERS } from "../config/chartLayers";
@@ -6,11 +6,13 @@ import { useTheme } from "../contexts/ThemeContext";
 import { toSvgPoint, useChartCoordinates } from "../hooks/useChartCoordinates";
 import { dragLine } from "../utils/slopeLine";
 import type { ChartPoint, SlopeHandle, SlopeLine } from "../utils/slopeLine";
+import { SlopeDragCallout } from "./SlopeDragCallout";
 import { SlopeLineHandle } from "./SlopeLineHandle";
 
 type Props = {
   line: SlopeLine;
   onChange: (line: SlopeLine) => void;
+  onDraggingChange?: (dragging: boolean) => void;
 };
 
 type DragState = {
@@ -28,11 +30,25 @@ const midpoint = (line: SlopeLine): ChartPoint => ({
 });
 
 /** Dashed ruler line with start/end/move handles, clipped to the plot area. */
-export const SlopeLineLayer: React.FC<Props> = ({ line, onChange }) => {
+export const SlopeLineLayer: React.FC<Props> = ({
+  line,
+  onChange,
+  onDraggingChange,
+}) => {
   const { plotArea, toPixel, toData } = useChartCoordinates();
   const { themeColors } = useTheme();
   const clipId = useId();
   const dragRef = useRef<DragState | null>(null);
+  const [activeHandle, setActiveHandle] = useState<SlopeHandle | null>(null);
+
+  const endDrag = useCallback(() => {
+    if (!dragRef.current) return;
+    dragRef.current = null;
+    setActiveHandle(null);
+    onDraggingChange?.(false);
+  }, [onDraggingChange]);
+
+  useEffect(() => () => onDraggingChange?.(false), [onDraggingChange]);
 
   const dataAt = (
     event: React.PointerEvent<SVGGElement>,
@@ -46,6 +62,7 @@ export const SlopeLineLayer: React.FC<Props> = ({ line, onChange }) => {
     event: React.PointerEvent<SVGGElement>,
   ) => {
     event.preventDefault();
+    event.stopPropagation();
     const origin = dataAt(event);
     if (!origin) return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -55,11 +72,14 @@ export const SlopeLineLayer: React.FC<Props> = ({ line, onChange }) => {
       base: line,
       origin,
     };
+    setActiveHandle(handle);
+    onDraggingChange?.(true);
   };
 
   const handlePointerMove = (event: React.PointerEvent<SVGGElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
+    event.stopPropagation();
     const current = dataAt(event);
     if (!current) return;
     const next = dragLine(drag.base, drag.handle, {
@@ -94,8 +114,9 @@ export const SlopeLineLayer: React.FC<Props> = ({ line, onChange }) => {
         data-testid="slope-line-layer"
         clipPath={`url(#${clipId})`}
         onPointerMove={handlePointerMove}
-        onPointerUp={() => (dragRef.current = null)}
-        onPointerCancel={() => (dragRef.current = null)}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
       >
         <line
           data-testid="slope-line"
@@ -116,10 +137,19 @@ export const SlopeLineLayer: React.FC<Props> = ({ line, onChange }) => {
             position={positions[handle]}
             color={color}
             fill={themeColors.background.primary}
+            isDragging={activeHandle === handle}
             onPointerDown={handlePointerDown}
           />
         ))}
       </g>
+      {activeHandle !== null && (
+        <SlopeDragCallout
+          handle={activeHandle}
+          line={line}
+          position={positions[activeHandle]}
+          bounds={plotArea}
+        />
+      )}
     </ZIndexLayer>
   );
 };
