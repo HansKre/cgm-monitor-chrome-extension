@@ -57,6 +57,11 @@ const {
   findLatestVisibleRise,
   computeReferenceBadgePosition,
 } = resolveCompiled("extension/popup/utils/riseDetection.js");
+const {
+  detectGlucoseTrends,
+  findVisibleTrends,
+  layoutReferenceBadges,
+} = resolveCompiled("extension/popup/utils/trendDetection.js");
 const { formatDuration } = resolveCompiled("extension/utils/formatTime.js");
 const { linearRegression } = resolveCompiled(
   "extension/popup/utils/linearRegression.js",
@@ -572,6 +577,89 @@ test("rise detection respects custom config, visible window, and badge placement
     computeReferenceBadgePosition({ x: 340, y: 215 }, size, bounds).side,
     "above",
   );
+});
+
+test("detectGlucoseTrends detects steep falls with upward bounce and leading plateau", () => {
+  const fallPairs = [
+    [0, 222], [5, 220], [10, 221], [15, 223], [20, 224], [25, 225],
+    [30, 212], [35, 198], [40, 185], [45, 190], [50, 174], [55, 160],
+    [60, 146], [65, 132], [70, 144],
+  ];
+  const trends = detectGlucoseTrends(seriesAt(fallPairs));
+  assert.equal(trends.length, 1);
+  const [fall] = trends;
+  assert.equal(fall.direction, "falling");
+  assert.equal(fall.start.time, T0 + 25 * MIN);
+  assert.equal(fall.start.mgDl, 225);
+  assert.equal(fall.end.time, T0 + 65 * MIN);
+  assert.equal(fall.end.mgDl, 132);
+  assert.equal(fall.isOngoing, false);
+  assert.equal(fall.isOvershoot, true);
+  assert.ok(fall.estimatedEndMgDl > fall.end.mgDl);
+  assert.ok(Math.abs(fall.estimatedEndMgDl - 185) <= 1);
+});
+
+test("detectGlucoseTrends handles ongoing/normal falls and separate baselines across multiple trends", () => {
+  const ongoing = seriesAt([
+    [0, 200], [5, 188], [10, 177], [15, 181], [20, 164], [25, 150], [30, 138],
+  ]);
+  const ongoingTrends = detectGlucoseTrends(ongoing);
+  assert.equal(ongoingTrends.length, 1);
+  assert.equal(ongoingTrends[0].direction, "falling");
+  assert.equal(ongoingTrends[0].isOngoing, true);
+  assert.equal(ongoingTrends[0].isOvershoot, true);
+
+  const normal = seriesAt([
+    [0, 160], [5, 156], [10, 151], [15, 146], [20, 142], [25, 137], [30, 132], [35, 145],
+  ]);
+  const normalTrends = detectGlucoseTrends(normal);
+  assert.equal(normalTrends.length, 1);
+  assert.equal(normalTrends[0].direction, "falling");
+  assert.equal(normalTrends[0].isOvershoot, false);
+  assert.equal(normalTrends[0].referenceLine, null);
+
+  const multi = seriesAt([
+    ...GOLDEN_SCREENSHOT_PAIRS,
+    [220, 198], [225, 182], [230, 187], [235, 171], [240, 158], [245, 146], [250, 132],
+    [255, 144], [260, 155], [265, 166], [270, 178], [275, 190],
+  ]);
+  const all = detectGlucoseTrends(multi);
+  assert.equal(all.length, 3);
+  assert.deepEqual(
+    all.map((t) => t.direction),
+    ["rising", "falling", "rising"],
+  );
+  assert.equal(all[2].isOngoing, true);
+
+  const customVisible = findVisibleTrends(
+    multi,
+    { start: T0, end: T0 + 275 * MIN },
+    {
+      riseBaselineRatePer10Min: 10,
+      fallBaselineRatePer10Min: 20,
+      deviationThresholdPercent: 20,
+    },
+  );
+  assert.deepEqual(
+    customVisible.map((t) => t.isOvershoot),
+    [true, false, true],
+  );
+});
+
+test("layoutReferenceBadges favors newest, uses direction preference, and avoids collisions", () => {
+  const bounds = { x: 0, y: 0, width: 300, height: 220 };
+  const size = { width: 80, height: 22 };
+  const placed = layoutReferenceBadges(
+    [
+      { id: "old", endpoint: { x: 150, y: 120 }, direction: "rising", size },
+      { id: "new", endpoint: { x: 155, y: 120 }, direction: "rising", size },
+      { id: "off", endpoint: { x: 340, y: 120 }, direction: "falling", size },
+    ],
+    bounds,
+  );
+  assert.equal(placed.length, 2);
+  assert.equal(placed.find((p) => p.id === "new")?.side, "below");
+  assert.equal(placed.find((p) => p.id === "old")?.side, "above");
 });
 
 test("formatDuration rounds to 5 minutes", () => {
