@@ -74,6 +74,9 @@ Claude should proactively run these commands after making any code changes to ca
 - `messages.ts` - Shared message union type + typed `sendMessage`
 - `config/glucoseConfig.ts` - Centralized configuration for glucose ranges, colors, chart styling, and animations
 - `popup/popup.tsx` - React-based popup interface with Recharts visualization and 60-minute glucose projections
+- `popup/utils/chartZoom.ts` - Pure zoom/pan window model (`start: null` = follow latest, `duration: Infinity` = full history); state in `hooks/useChartZoom.ts`
+- `popup/utils/slopeLine.ts` - Pure slope line model (place, least-squares fit, drag, rate formatting); state in `hooks/useSlopeLine.ts` (ruler and two-point fit are mutually exclusive)
+- `popup/components/ChartInteractionLayer.tsx` / `SlopeLineLayer.tsx` - Recharts children (via `hooks/useChartCoordinates.ts`) for wheel zoom, drag pan, point picking and line handles; elements with class `chart-interactive` are stripped from the PNG export
 - `utils/storage.ts` - Chrome Storage API wrapper (credentials in `sync`, unencrypted; glucose data in `local`)
 - `utils/glucoseValue.ts` - `getMgDl()`: always use it instead of `Value` (which is mmol/L for some accounts)
 - `utils/iconGenerator.ts` - Dynamic browser icon generation with glucose-based color coding

@@ -149,9 +149,9 @@ export const prepareChartSvgForLightExport = (
   }
   clonedNode.style.fontFamily = FONT_FAMILY;
 
-  // Strip transient hover overlays
+  // Strip transient hover overlays and interactive controls (slope line handles)
   const hoverElements = clonedNode.querySelectorAll(
-    ".recharts-active-dot, .recharts-tooltip-cursor",
+    ".recharts-active-dot, .recharts-tooltip-cursor, .chart-interactive",
   );
   hoverElements.forEach((el) => el.remove());
 
