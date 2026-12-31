@@ -394,12 +394,48 @@ const seriesAt = (pairs) =>
   pairs.map(([min, mgDl]) => ({ time: T0 + min * MIN, mgDl }));
 
 const GOLDEN_SCREENSHOT_PAIRS = [
-  [0, 130], [5, 128], [10, 125], [15, 122], [20, 120], [25, 120], [30, 119], [35, 117],
-  [40, 117], [45, 120], [50, 119], [55, 119], [60, 121], [65, 121], [70, 123], [75, 122],
-  [80, 122], [85, 126], [90, 125], [95, 125], [100, 127], [105, 130], [110, 130], [115, 130],
-  [120, 136], [125, 137], [135, 128], [140, 135], [145, 146], [150, 151], [155, 171], [160, 181],
-  [163, 184], [168, 180], [173, 190], [178, 216], [183, 216], [188, 212], [193, 225], [200, 220],
-  [207, 215], [215, 211],
+  [0, 130],
+  [5, 128],
+  [10, 125],
+  [15, 122],
+  [20, 120],
+  [25, 120],
+  [30, 119],
+  [35, 117],
+  [40, 117],
+  [45, 120],
+  [50, 119],
+  [55, 119],
+  [60, 121],
+  [65, 121],
+  [70, 123],
+  [75, 122],
+  [80, 122],
+  [85, 126],
+  [90, 125],
+  [95, 125],
+  [100, 127],
+  [105, 130],
+  [110, 130],
+  [115, 130],
+  [120, 136],
+  [125, 137],
+  [135, 128],
+  [140, 135],
+  [145, 146],
+  [150, 151],
+  [155, 171],
+  [160, 181],
+  [163, 184],
+  [168, 180],
+  [173, 190],
+  [178, 216],
+  [183, 216],
+  [188, 212],
+  [193, 225],
+  [200, 220],
+  [207, 215],
+  [215, 211],
 ];
 
 test("detectGlucoseRises detects golden screenshot curve resiliently", () => {
@@ -420,7 +456,15 @@ test("detectGlucoseRises detects golden screenshot curve resiliently", () => {
 
 test("detectGlucoseRises ignores micro-dips during ongoing rise", () => {
   const readings = seriesAt([
-    [0, 100], [5, 108], [10, 118], [15, 113], [20, 126], [25, 135], [30, 130], [35, 148], [40, 160],
+    [0, 100],
+    [5, 108],
+    [10, 118],
+    [15, 113],
+    [20, 126],
+    [25, 135],
+    [30, 130],
+    [35, 148],
+    [40, 160],
   ]);
   const rises = detectGlucoseRises(readings);
   assert.equal(rises.length, 1);
@@ -432,7 +476,14 @@ test("detectGlucoseRises ignores micro-dips during ongoing rise", () => {
 
 test("detectGlucoseRises omits reference line for normal rise", () => {
   const readings = seriesAt([
-    [0, 100], [5, 104], [10, 109], [15, 113], [20, 118], [25, 122], [30, 127], [35, 115],
+    [0, 100],
+    [5, 104],
+    [10, 109],
+    [15, 113],
+    [20, 118],
+    [25, 122],
+    [30, 127],
+    [35, 115],
   ]);
   const rises = detectGlucoseRises(readings);
   assert.equal(rises.length, 1);
@@ -442,14 +493,40 @@ test("detectGlucoseRises omits reference line for normal rise", () => {
 });
 
 test("detectGlucoseRises rejects short or flat drifts and splits at gaps", () => {
-  assert.equal(detectGlucoseRises(seriesAt([[0, 100], [5, 112], [10, 124]])).length, 0);
   assert.equal(
-    detectGlucoseRises(seriesAt([[0, 100], [10, 102], [20, 105], [30, 108], [40, 110], [50, 112]])).length,
+    detectGlucoseRises(
+      seriesAt([
+        [0, 100],
+        [5, 112],
+        [10, 124],
+      ]),
+    ).length,
+    0,
+  );
+  assert.equal(
+    detectGlucoseRises(
+      seriesAt([
+        [0, 100],
+        [10, 102],
+        [20, 105],
+        [30, 108],
+        [40, 110],
+        [50, 112],
+      ]),
+    ).length,
     0,
   );
   const gapped = seriesAt([
-    [0, 100], [5, 110], [10, 120], [15, 130], [20, 140],
-    [60, 100], [65, 109], [70, 118], [75, 127], [80, 136],
+    [0, 100],
+    [5, 110],
+    [10, 120],
+    [15, 130],
+    [20, 140],
+    [60, 100],
+    [65, 109],
+    [70, 118],
+    [75, 127],
+    [80, 136],
   ]);
   const rises = detectGlucoseRises(gapped);
   assert.equal(rises.length, 2);
@@ -469,17 +546,32 @@ test("rise detection respects custom config, visible window, and badge placement
     end: T0 + 180 * MIN,
   });
   assert.equal(visible.trough.time, T0 + 135 * MIN);
-  assert.equal(findLatestVisibleRise(readings, { start: T0, end: T0 + 60 * MIN }), null);
+  assert.equal(
+    findLatestVisibleRise(readings, { start: T0, end: T0 + 60 * MIN }),
+    null,
+  );
 
-  assert.deepEqual(clampRiseConfig({ baselineRatePer10Min: 1, deviationThresholdPercent: 200 }), {
-    baselineRatePer10Min: 4,
-    deviationThresholdPercent: 100,
-  });
+  assert.deepEqual(
+    clampRiseConfig({
+      baselineRatePer10Min: 1,
+      deviationThresholdPercent: 200,
+    }),
+    {
+      baselineRatePer10Min: 4,
+      deviationThresholdPercent: 100,
+    },
+  );
 
   const bounds = { x: 50, y: 10, width: 300, height: 220 };
   const size = { width: 80, height: 22 };
-  assert.equal(computeReferenceBadgePosition({ x: 200, y: 120 }, size, bounds).side, "below");
-  assert.equal(computeReferenceBadgePosition({ x: 340, y: 215 }, size, bounds).side, "above");
+  assert.equal(
+    computeReferenceBadgePosition({ x: 200, y: 120 }, size, bounds).side,
+    "below",
+  );
+  assert.equal(
+    computeReferenceBadgePosition({ x: 340, y: 215 }, size, bounds).side,
+    "above",
+  );
 });
 
 test("formatDuration rounds to 5 minutes", () => {

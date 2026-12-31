@@ -118,6 +118,12 @@ export const CHART_STYLES = {
     pickedPointRadius: 5,
     // color will be set by theme context (interactive accent)
   },
+  riseAnalysis: {
+    measuredStrokeDasharray: "6 4",
+    referenceStrokeDasharray: "3 3",
+    strokeWidth: 2,
+    endpointRadius: 3.5,
+  },
 } as const;
 
 // Chart zoom/scroll limits and step sizes
