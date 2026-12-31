@@ -40,6 +40,15 @@ const {
   isFullyZoomedIn,
   isFullyZoomedOut,
 } = resolveCompiled("extension/popup/utils/chartZoom.js");
+const {
+  getRatePerMinute,
+  formatRate,
+  interpolateValue,
+  nearestReading,
+  placeLine,
+  fitLine,
+  dragLine,
+} = resolveCompiled("extension/popup/utils/slopeLine.js");
 const { formatDuration } = resolveCompiled("extension/utils/formatTime.js");
 const { linearRegression } = resolveCompiled(
   "extension/popup/utils/linearRegression.js",
@@ -254,6 +263,77 @@ test("panBy clamps to the domain and resumes following at the end", () => {
     start: null,
     duration: 2 * HOUR,
   });
+});
+
+const readingsAt = (...values) =>
+  values.map((mgDl, i) => ({ time: T0 + i * 5 * MIN, mgDl }));
+
+test("slope line rate and formatting", () => {
+  const line = {
+    start: { time: T0, mgDl: 100 },
+    end: { time: T0 + 10 * MIN, mgDl: 124 },
+  };
+  assert.equal(getRatePerMinute(line), 2.4);
+  assert.equal(formatRate(line, 1), "+2.4");
+  assert.equal(formatRate(line, 10), "+24");
+  const falling = { start: line.end, end: line.start };
+  assert.equal(formatRate(falling, 1), "+2.4");
+  const flat = {
+    start: line.start,
+    end: { time: T0 + 10 * MIN, mgDl: 100.01 },
+  };
+  assert.equal(formatRate(flat, 1), "±0.0");
+  const tooShort = { start: line.start, end: { time: T0 + 30_000, mgDl: 1 } };
+  assert.equal(getRatePerMinute(tooShort), null);
+  assert.equal(formatRate(tooShort, 1), null);
+});
+
+test("interpolateValue and nearestReading", () => {
+  const readings = readingsAt(100, 120, 110);
+  assert.equal(interpolateValue(T0 + 2.5 * MIN, readings), 110);
+  assert.equal(interpolateValue(T0 - HOUR, readings), 100);
+  assert.equal(interpolateValue(T0 + HOUR, readings), 110);
+  assert.equal(interpolateValue(T0, []), null);
+  assert.deepEqual(nearestReading(T0 + 6 * MIN, readings), readings[1]);
+  assert.equal(nearestReading(T0, []), null);
+});
+
+test("placeLine centers 30% of the window on the curve", () => {
+  const readings = readingsAt(100, 110, 120, 130, 140);
+  const line = placeLine({ start: T0, end: T0 + 20 * MIN }, readings);
+  assert.deepEqual(line, {
+    start: { time: T0 + 7 * MIN, mgDl: 114 },
+    end: { time: T0 + 13 * MIN, mgDl: 126 },
+  });
+  assert.equal(placeLine({ start: T0, end: T0 }, readings), null);
+});
+
+test("fitLine fits a least-squares line between two times", () => {
+  const readings = readingsAt(100, 112, 118, 130);
+  const line = fitLine(T0 + 15 * MIN, T0, readings);
+  assert.equal(line.start.time, T0);
+  assert.equal(line.end.time, T0 + 15 * MIN);
+  assert.ok(Math.abs(getRatePerMinute(line) - 1.92) < 1e-9);
+  assert.equal(fitLine(T0, T0 + 30_000, readings), null);
+  assert.equal(fitLine(T0 + MIN, T0 + 4 * MIN, readings), null);
+});
+
+test("dragLine moves one or both endpoints", () => {
+  const line = {
+    start: { time: T0, mgDl: 100 },
+    end: { time: T0 + 10 * MIN, mgDl: 120 },
+  };
+  const delta = { time: 5 * MIN, mgDl: 10 };
+  assert.deepEqual(dragLine(line, "start", delta).start, {
+    time: T0 + 5 * MIN,
+    mgDl: 110,
+  });
+  assert.deepEqual(dragLine(line, "end", delta).start, line.start);
+  assert.deepEqual(dragLine(line, "move", delta), {
+    start: { time: T0 + 5 * MIN, mgDl: 110 },
+    end: { time: T0 + 15 * MIN, mgDl: 130 },
+  });
+  assert.equal(dragLine(line, "start", { time: 10 * MIN, mgDl: 0 }), null);
 });
 
 test("formatDuration rounds to 5 minutes", () => {
