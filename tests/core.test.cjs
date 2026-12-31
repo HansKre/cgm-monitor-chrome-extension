@@ -31,6 +31,9 @@ const { calculateTimeAwareProjection } = resolveCompiled(
 const { calculateXAxisConfig, calculateYAxisConfig } = resolveCompiled(
   "extension/popup/utils/chartAxis.js",
 );
+const { linearRegression } = resolveCompiled(
+  "extension/popup/utils/linearRegression.js",
+);
 const { mergeMeasurement } = resolveCompiled(
   "extension/background/mergeMeasurement.js",
 );
@@ -162,6 +165,25 @@ test("calculateTimeAwareProjection clamps to 40–400 mg/dL", () => {
   ];
   const projection = calculateTimeAwareProjection(data);
   assert.equal(projection[projection.length - 1].value, 40);
+});
+
+test("linearRegression fits exact lines and handles degenerate input", () => {
+  assert.equal(linearRegression([]), null);
+  assert.deepEqual(
+    linearRegression([
+      { x: 0, y: 100 },
+      { x: 10, y: 120 },
+      { x: 20, y: 140 },
+    ]),
+    { slope: 2, intercept: 100 },
+  );
+  assert.deepEqual(
+    linearRegression([
+      { x: 5, y: 90 },
+      { x: 5, y: 110 },
+    ]),
+    { slope: 0, intercept: 100 },
+  );
 });
 
 test("calculateXAxisConfig extends domain by 60 minutes for projection", () => {

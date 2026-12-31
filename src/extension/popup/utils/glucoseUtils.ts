@@ -7,6 +7,7 @@ import {
 import { getMeasurementTimestampMs } from "../../utils/timestampUtils";
 import { getMgDl } from "../../utils/glucoseValue";
 import { formatTime24h } from "../../utils/formatTime";
+import { linearRegression } from "./linearRegression";
 
 const clampProjection = (value: number): number =>
   Math.max(PROJECTION_BOUNDS.min, Math.min(PROJECTION_BOUNDS.max, value));
@@ -80,17 +81,9 @@ export const calculateTimeAwareProjection = (
     y: p.y,
   }));
 
-  // Time-based linear regression
-  const n = normalizedPoints.length;
-  const sumX = normalizedPoints.reduce((sum, p) => sum + p.x, 0);
-  const sumY = normalizedPoints.reduce((sum, p) => sum + p.y, 0);
-  const sumXY = normalizedPoints.reduce((sum, p) => sum + p.x * p.y, 0);
-  const sumXX = normalizedPoints.reduce((sum, p) => sum + p.x * p.x, 0);
-
-  const denominator = n * sumXX - sumX * sumX;
-  // All x equal (duplicate timestamps) → no trend can be derived
-  const slope = denominator === 0 ? 0 : (n * sumXY - sumX * sumY) / denominator;
-  const intercept = (sumY - slope * sumX) / n;
+  const regression = linearRegression(normalizedPoints);
+  if (!regression) return [];
+  const { slope, intercept } = regression;
 
   // Generate projection points respecting the historic data interval
   const projectionPoints: ProjectionPoint[] = [];
