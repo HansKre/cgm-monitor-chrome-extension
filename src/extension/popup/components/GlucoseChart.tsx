@@ -10,62 +10,95 @@ import {
 import type { GlucoseData } from "../../../types";
 import { getThemeAwareChartStyles } from "../config/themeConfig";
 import { useTheme } from "../contexts/ThemeContext";
+import { useChartZoom } from "../hooks/useChartZoom";
 import { exportChartAsPng } from "../utils/chartPngExporter";
-import { formatChartData } from "../utils/glucoseUtils";
+import { formatChartData, toChartReadings } from "../utils/glucoseUtils";
+import type { ChartDataPoint } from "../utils/glucoseUtils";
 import { calculateXAxisConfig, calculateYAxisConfig } from "../utils/chartAxis";
-import { getDataDomain, INITIAL_ZOOM, resolveWindow } from "../utils/chartZoom";
+import { getDataDomain } from "../utils/chartZoom";
+import type { TimeRange } from "../utils/chartZoom";
+import type { ChartPoint } from "../utils/slopeLine";
 import { formatTime24h } from "../../utils/formatTime";
+import { ChartInteractionLayer } from "./ChartInteractionLayer";
 import { ChartLegend } from "./ChartLegend";
 import { ChartLoadingStates } from "./ChartLoadingStates";
 import { ChartTitle } from "./ChartTitle";
+import { ChartToolbar } from "./ChartToolbar";
 import { ExportChartButton } from "./ExportChartButton";
 import { GlucoseLines } from "./GlucoseLines";
 import { GlucoseTooltip } from "./GlucoseTooltip";
 import { ReferenceElements } from "./ReferenceElements";
+import { ZoomControls } from "./ZoomControls";
 
-type Props = {
-  data: GlucoseData[];
+type ExportProps = {
   currentValue?: number;
   lastUpdate?: number;
   isStale?: boolean;
   trendArrow?: number;
   delta?: number | null;
+};
+
+type Props = ExportProps & {
+  data: GlucoseData[];
   error?: string | null;
   loading: boolean;
 };
 
+type ContentProps = ExportProps & {
+  data: GlucoseData[];
+  chartData: ChartDataPoint[];
+  readings: ChartPoint[];
+  dataDomain: TimeRange;
+};
+
 export const GlucoseChart: React.FC<Props> = ({
   data,
+  error,
+  loading,
+  ...exportProps
+}) => {
+  const chartData = data?.length ? formatChartData(data) : [];
+  const readings = toChartReadings(chartData);
+  const dataDomain = getDataDomain(readings.map((r) => r.time));
+
+  if (error || loading || !dataDomain) {
+    return (
+      <ChartLoadingStates
+        error={error}
+        loading={loading}
+        hasData={readings.length > 0}
+      />
+    );
+  }
+
+  return (
+    <GlucoseChartContent
+      data={data}
+      chartData={chartData}
+      readings={readings}
+      dataDomain={dataDomain}
+      {...exportProps}
+    />
+  );
+};
+
+const GlucoseChartContent: React.FC<ContentProps> = ({
+  data,
+  chartData,
+  dataDomain,
   currentValue,
   lastUpdate,
   isStale = false,
   trendArrow,
   delta = null,
-  error,
-  loading,
 }) => {
   const { resolvedTheme, themeColors } = useTheme();
   const themeChartStyles = getThemeAwareChartStyles(resolvedTheme);
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
+  const zoom = useChartZoom(dataDomain);
+  const { visibleWindow } = zoom;
 
-  if (error || loading || !data || data.length === 0) {
-    return (
-      <ChartLoadingStates
-        error={error}
-        loading={loading}
-        hasData={data && data.length > 0}
-      />
-    );
-  }
-
-  const chartData = formatChartData(data);
-
-  const dataDomain = getDataDomain(
-    chartData.filter((d) => !d.isProjected).map((d) => d.time),
-  );
-  const xAxisConfig = dataDomain
-    ? calculateXAxisConfig(resolveWindow(INITIAL_ZOOM, dataDomain))
-    : undefined;
+  const xAxisConfig = calculateXAxisConfig(visibleWindow);
   const yAxisConfig = calculateYAxisConfig(
     chartData
       .flatMap((d) => [
@@ -106,6 +139,19 @@ export const GlucoseChart: React.FC<Props> = ({
       }}
     >
       <ChartTitle action={<ExportChartButton onExport={handleExportPng} />} />
+      <ChartToolbar
+        left={
+          <ZoomControls
+            visibleDurationMs={visibleWindow.end - visibleWindow.start}
+            canZoomIn={zoom.canZoomIn}
+            canZoomOut={zoom.canZoomOut}
+            isFollowingLatest={zoom.isFollowingLatest}
+            onZoomIn={zoom.zoomIn}
+            onZoomOut={zoom.zoomOut}
+            onShowLatest={zoom.showLatest}
+          />
+        }
+      />
 
       <div
         ref={chartContainerRef}
@@ -129,9 +175,10 @@ export const GlucoseChart: React.FC<Props> = ({
             <XAxis
               type="number"
               dataKey="time"
-              domain={xAxisConfig?.domain ?? ["dataMin", "dataMax"]}
+              domain={xAxisConfig.domain}
+              allowDataOverflow
               scale="time"
-              ticks={xAxisConfig?.ticks}
+              ticks={xAxisConfig.ticks}
               interval={0}
               tickFormatter={(timestamp) => formatTime24h(new Date(timestamp))}
               tick={{
@@ -167,6 +214,10 @@ export const GlucoseChart: React.FC<Props> = ({
 
             <GlucoseLines data={data} currentValue={currentValue} />
             <ReferenceElements data={data} />
+            <ChartInteractionLayer
+              onZoom={zoom.zoomAt}
+              onScroll={zoom.scroll}
+            />
           </ComposedChart>
         </ResponsiveContainer>
       </div>

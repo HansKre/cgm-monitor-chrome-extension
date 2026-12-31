@@ -8,6 +8,7 @@ import { getMeasurementTimestampMs } from "../../utils/timestampUtils";
 import { getMgDl } from "../../utils/glucoseValue";
 import { formatTime24h } from "../../utils/formatTime";
 import { linearRegression } from "./linearRegression";
+import type { ChartPoint } from "./slopeLine";
 
 const clampProjection = (value: number): number =>
   Math.max(PROJECTION_BOUNDS.min, Math.min(PROJECTION_BOUNDS.max, value));
@@ -237,3 +238,9 @@ export const formatChartData = (data: GlucoseData[]): ChartDataPoint[] => {
 
   return [...actualData, ...combinedProjections];
 };
+
+/** Actual (non-projected, non-gap) readings as chart data points. */
+export const toChartReadings = (chartData: ChartDataPoint[]): ChartPoint[] =>
+  chartData.flatMap((d) =>
+    !d.isProjected && d.value !== null ? [{ time: d.time, mgDl: d.value }] : [],
+  );
