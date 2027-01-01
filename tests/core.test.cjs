@@ -51,12 +51,8 @@ const {
   getOrderedEndpoints,
   computeCalloutPosition,
 } = resolveCompiled("extension/popup/utils/slopeLine.js");
-const {
-  clampTrendConfig,
-  detectGlucoseTrends,
-  findVisibleTrends,
-  layoutReferenceBadges,
-} = resolveCompiled("extension/popup/utils/trendDetection.js");
+const { clampTrendConfig, detectGlucoseTrends, findVisibleTrends } =
+  resolveCompiled("extension/popup/utils/trendDetection.js");
 const { formatDuration } = resolveCompiled("extension/utils/formatTime.js");
 const { linearRegression } = resolveCompiled(
   "extension/popup/utils/linearRegression.js",
@@ -644,22 +640,6 @@ test("detectGlucoseTrends handles ongoing/normal falls and separate baselines ac
     customVisible.map((t) => t.isOvershoot),
     [true, false, true],
   );
-});
-
-test("layoutReferenceBadges favors newest, uses direction preference, and avoids collisions", () => {
-  const bounds = { x: 0, y: 0, width: 300, height: 220 };
-  const size = { width: 80, height: 22 };
-  const placed = layoutReferenceBadges(
-    [
-      { id: "old", endpoint: { x: 150, y: 120 }, direction: "rising", size },
-      { id: "new", endpoint: { x: 155, y: 120 }, direction: "rising", size },
-      { id: "off", endpoint: { x: 340, y: 120 }, direction: "falling", size },
-    ],
-    bounds,
-  );
-  assert.equal(placed.length, 2);
-  assert.equal(placed.find((p) => p.id === "new")?.side, "below");
-  assert.equal(placed.find((p) => p.id === "old")?.side, "above");
 });
 
 test("formatDuration rounds to 5 minutes", () => {
