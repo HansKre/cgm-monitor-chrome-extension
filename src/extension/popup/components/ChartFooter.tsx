@@ -4,7 +4,7 @@ import type { TrendAnalysis } from "../utils/trendDetection";
 import { ChartLegend } from "./ChartLegend";
 import { PointPickerHint } from "./PointPickerHint";
 import { SlopeRateBadge } from "./SlopeRateBadge";
-import { TrendAnalysisBadge } from "./TrendAnalysisBadge";
+import { TrendAnalysisList } from "./TrendAnalysisList";
 
 type Props = {
   currentValue?: number;
@@ -35,7 +35,7 @@ export const ChartFooter: React.FC<Props> = ({
   if (line) return <SlopeRateBadge line={line} onRemove={onRemoveLine} />;
   return (
     <div data-testid="chart-footer">
-      {trends.length > 0 && <TrendAnalysisBadge trends={trends} />}
+      <TrendAnalysisList trends={trends} />
       <ChartLegend currentValue={currentValue} />
     </div>
   );
