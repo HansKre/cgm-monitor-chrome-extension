@@ -1,4 +1,5 @@
 import React from "react";
+import { ExtensionVersion } from "./ExtensionVersion";
 
 export const PopupHeader: React.FC = () => (
   <div data-testid="popup-header" className="header">
@@ -10,7 +11,7 @@ export const PopupHeader: React.FC = () => (
         height="24"
         style={{ verticalAlign: "middle", marginRight: "8px" }}
       />{" "}
-      CGM Glucose Monitor
+      CGM Glucose Monitor <ExtensionVersion />
     </h1>
   </div>
 );
