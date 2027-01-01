@@ -167,3 +167,8 @@ The application uses a centralized configuration system that defines:
 - 250+ mg/dL: Very High (Dark Red #8B0000)
 
 **Usage**: All components (charts, icons, status displays) reference the centralized config to ensure consistent glucose zone colors, ranges, and styling.
+
+## Sister Project
+
+- The same glucose logic also lives in the iOS app `~/git/locksugar-ios`.
+- Before any domain change to glucose logic (rise/fall/trend detection, projection, zones/ranges, units, trend settings and their defaults, or how these are displayed), ask the user via AskUserQuestion whether to change it only here or analogously in `~/git/locksugar-ios` too. Applies in plan mode as well.
