@@ -580,6 +580,63 @@ test("detectGlucoseTrends trims plateaus on both sides of a fall", () => {
   assert.ok(fall.end.time <= T0 + 235 * MIN);
 });
 
+// Two falls separated by a plateau whose bounce (7 mg/dL) is too small to end the first swing.
+const TWO_FALLS_AROUND_PLATEAU_PAIRS = [
+  [0, 190],
+  [10, 178],
+  [20, 165],
+  [30, 152],
+  [40, 140],
+  [50, 128],
+  [60, 120],
+  [75, 122],
+  [90, 121],
+  [105, 124],
+  [120, 123],
+  [135, 126],
+  [150, 125],
+  [165, 127],
+  [180, 124],
+  [195, 125],
+  [205, 116],
+  [215, 106],
+  [225, 96],
+  [235, 87],
+  [240, 83],
+];
+
+const assertBothSwingsAroundPlateau = (trends, direction) => {
+  assert.deepEqual(
+    trends.map((t) => [t.direction, t.isOngoing]),
+    [
+      [direction, false],
+      [direction, true],
+    ],
+  );
+  const [first, second] = trends;
+  assert.ok(first.end.time <= T0 + 75 * MIN);
+  assert.ok(second.start.time >= T0 + 165 * MIN);
+  assert.equal(second.end.time, T0 + 240 * MIN);
+};
+
+test("detectGlucoseTrends keeps a second fall after a plateau with a small bounce", () => {
+  assertBothSwingsAroundPlateau(
+    detectGlucoseTrends(seriesAt(TWO_FALLS_AROUND_PLATEAU_PAIRS)),
+    "falling",
+  );
+});
+
+test("detectGlucoseTrends keeps a second rise after a plateau with a small dip", () => {
+  assertBothSwingsAroundPlateau(
+    detectGlucoseTrends(
+      seriesAt(
+        TWO_FALLS_AROUND_PLATEAU_PAIRS.map(([min, mgDl]) => [min, 300 - mgDl]),
+      ),
+    ),
+    "rising",
+  );
+});
+
 test("formatTrendThresholdLabel shows detection thresholds", () => {
   assert.equal(
     formatTrendThresholdLabel(),

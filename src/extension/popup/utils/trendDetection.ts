@@ -456,6 +456,26 @@ const refineSwingBounds = (swing: RawSwing, run: ChartPoint[]): RawSwing => {
   return { direction: swing.direction, startIdx, endIdx, isOngoing };
 };
 
+/**
+ * Refines a swing and re-analyzes what the trimming cut off: a plateau whose bounce stays below the
+ * reversal hysteresis joins two separate moves into one raw swing.
+ */
+const splitSwing = (swing: RawSwing, run: ChartPoint[]): RawSwing[] => {
+  if (swing.endIdx <= swing.startIdx) return [];
+  const refined = refineSwingBounds(swing, run);
+  if (refined.startIdx === swing.startIdx && refined.endIdx === swing.endIdx) {
+    return [refined];
+  }
+  return [
+    ...splitSwing(
+      { ...swing, endIdx: refined.startIdx, isOngoing: false },
+      run,
+    ),
+    refined,
+    ...splitSwing({ ...swing, startIdx: refined.endIdx }, run),
+  ];
+};
+
 const evaluateSwing = (
   swing: RawSwing,
   run: ChartPoint[],
@@ -531,10 +551,9 @@ export const detectGlucoseTrends = (
 
   for (const run of runs) {
     if (run.length < 2) continue;
-    const swings = extractSwings(run);
-    for (const rawSwing of swings) {
-      const refined = refineSwingBounds(rawSwing, run);
-      const analysis = evaluateSwing(refined, run, safeConfig);
+    const swings = extractSwings(run).flatMap((raw) => splitSwing(raw, run));
+    for (const swing of swings) {
+      const analysis = evaluateSwing(swing, run, safeConfig);
       if (analysis) analyses.push(analysis);
     }
   }
