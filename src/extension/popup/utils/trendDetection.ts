@@ -16,6 +16,7 @@ const ELBOW_RIGHT_PLATEAU_MIN_MIN = 15;
 const ELBOW_RIGHT_PLATEAU_MAX_SLOPE = 0.3;
 const LOCAL_SNAP_WINDOW_MIN = 10;
 const MIN_R_SQUARED = 0.55;
+const MAX_TRIM_PASSES = 3;
 
 export const TREND_BASELINE_BOUNDS = { min: 4, max: 25 } as const;
 export const TREND_DEVIATION_BOUNDS = { min: 5, max: 100 } as const;
@@ -439,13 +440,19 @@ const refineSwingBounds = (swing: RawSwing, run: ChartPoint[]): RawSwing => {
     swing.direction === "rising"
       ? run
       : run.map((p) => ({ time: p.time, mgDl: -p.mgDl }));
-  const originalEnd = swing.endIdx;
-  const startIdx =
-    findLeftTrimmedStart(swing.startIdx, swing.endIdx, signedRun) ??
-    swing.startIdx;
-  const trimmedEnd = findRightTrimmedEnd(startIdx, swing.endIdx, signedRun);
-  const endIdx = trimmedEnd ?? swing.endIdx;
-  const isOngoing = endIdx < originalEnd ? false : swing.isOngoing;
+  let startIdx = swing.startIdx;
+  let endIdx = swing.endIdx;
+  // A long plateau on one side hides the elbow on the other: repeat until both bounds settle.
+  for (let pass = 0; pass < MAX_TRIM_PASSES; pass++) {
+    const nextStart =
+      findLeftTrimmedStart(startIdx, endIdx, signedRun) ?? startIdx;
+    const nextEnd = findRightTrimmedEnd(nextStart, endIdx, signedRun) ?? endIdx;
+    const settled = nextStart === startIdx && nextEnd === endIdx;
+    startIdx = nextStart;
+    endIdx = nextEnd;
+    if (settled) break;
+  }
+  const isOngoing = endIdx < swing.endIdx ? false : swing.isOngoing;
   return { direction: swing.direction, startIdx, endIdx, isOngoing };
 };
 

@@ -516,6 +516,66 @@ test("detectGlucoseTrends trims plateaus around small swings", () => {
   assert.equal(fall.end.time, T0 + 280 * MIN);
 });
 
+// Digitized night curve (T0 = 23:10): rise, plateau, fall 01:30–02:43, then a long low plateau.
+const FALL_BETWEEN_PLATEAUS_PAIRS = [
+  [0, 121],
+  [10, 119],
+  [25, 120],
+  [32, 122],
+  [43, 124],
+  [50, 123],
+  [61, 127],
+  [72, 134],
+  [84, 142],
+  [95, 149],
+  [102, 151],
+  [113, 149],
+  [124, 146],
+  [135, 147],
+  [146, 147],
+  [157, 141],
+  [169, 134],
+  [176, 130],
+  [187, 129],
+  [198, 120],
+  [209, 112],
+  [217, 110],
+  [224, 112],
+  [235, 112],
+  [246, 110],
+  [257, 109],
+  [268, 107],
+  [279, 109],
+  [291, 110],
+  [302, 110],
+  [313, 108],
+  [324, 106],
+  [335, 103],
+  [343, 105],
+  [354, 113],
+  [365, 113],
+  [372, 118],
+  [383, 115],
+  [394, 116],
+  [409, 118],
+  [420, 120],
+  [431, 117],
+  [443, 112],
+  [454, 120],
+];
+
+test("detectGlucoseTrends trims plateaus on both sides of a fall", () => {
+  const falls = detectGlucoseTrends(
+    seriesAt(FALL_BETWEEN_PLATEAUS_PAIRS),
+  ).filter((t) => t.direction === "falling");
+  assert.equal(falls.length, 1);
+  const [fall] = falls;
+  assert.ok(fall.start.time >= T0 + 124 * MIN);
+  assert.ok(fall.start.time <= T0 + 157 * MIN);
+  assert.ok(fall.end.time >= T0 + 198 * MIN);
+  assert.ok(fall.end.time <= T0 + 235 * MIN);
+});
+
 test("detectGlucoseTrends ignores micro-dips, omits normal reference, rejects short/flat, and splits gaps", () => {
   const ongoing = detectGlucoseTrends(
     seriesAt([
