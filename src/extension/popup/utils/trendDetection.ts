@@ -6,8 +6,8 @@ const MINUTE_MS = 60 * 1000;
 const GAP_THRESHOLD_MS = 30 * MINUTE_MS;
 const REVERSAL_HYSTERESIS_MG_DL = 10;
 const MIN_DURATION_MIN = 15;
-const MIN_DELTA_MG_DL = 15;
-const MIN_ABS_RATE_PER_MIN = 0.4; // 4 mg/dL per 10 min
+export const MIN_DELTA_MG_DL = 15;
+export const MIN_ABS_RATE_PER_MIN = 0.4; // 4 mg/dL per 10 min
 // A single line must miss the swing by this share of its height before plateaus are trimmed.
 const ELBOW_MIN_SINGLE_RMSE_FRACTION = 0.05;
 const ELBOW_MAX_SSE_RATIO = 0.65;
@@ -540,6 +540,10 @@ export const detectGlucoseTrends = (
   }
   return analyses.sort((a, b) => a.end.time - b.end.time);
 };
+
+/** Legend telling the user which swings are marked, e.g. "Trends from ±15 mg/dL at ≥4 mg/dL/10m". */
+export const formatTrendThresholdLabel = (): string =>
+  `Trends from ±${MIN_DELTA_MG_DL} mg/dL at ≥${Math.round(MIN_ABS_RATE_PER_MIN * 10)} mg/dL/10m`;
 
 /** Returns all detected rises and falls intersecting `visibleWindow` in chronological order. */
 export const findVisibleTrends = (

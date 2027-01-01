@@ -51,8 +51,12 @@ const {
   getOrderedEndpoints,
   computeCalloutPosition,
 } = resolveCompiled("extension/popup/utils/slopeLine.js");
-const { clampTrendConfig, detectGlucoseTrends, findVisibleTrends } =
-  resolveCompiled("extension/popup/utils/trendDetection.js");
+const {
+  clampTrendConfig,
+  detectGlucoseTrends,
+  findVisibleTrends,
+  formatTrendThresholdLabel,
+} = resolveCompiled("extension/popup/utils/trendDetection.js");
 const { formatDuration } = resolveCompiled("extension/utils/formatTime.js");
 const { linearRegression } = resolveCompiled(
   "extension/popup/utils/linearRegression.js",
@@ -574,6 +578,13 @@ test("detectGlucoseTrends trims plateaus on both sides of a fall", () => {
   assert.ok(fall.start.time <= T0 + 157 * MIN);
   assert.ok(fall.end.time >= T0 + 198 * MIN);
   assert.ok(fall.end.time <= T0 + 235 * MIN);
+});
+
+test("formatTrendThresholdLabel shows detection thresholds", () => {
+  assert.equal(
+    formatTrendThresholdLabel(),
+    "Trends from ±15 mg/dL at ≥4 mg/dL/10m",
+  );
 });
 
 test("detectGlucoseTrends ignores micro-dips, omits normal reference, rejects short/flat, and splits gaps", () => {

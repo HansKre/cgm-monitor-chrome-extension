@@ -5,6 +5,7 @@ import { ChartLegend } from "./ChartLegend";
 import { PointPickerHint } from "./PointPickerHint";
 import { SlopeRateBadge } from "./SlopeRateBadge";
 import { TrendAnalysisList } from "./TrendAnalysisList";
+import { TrendThresholdLegend } from "./TrendThresholdLegend";
 
 type Props = {
   currentValue?: number;
@@ -36,6 +37,7 @@ export const ChartFooter: React.FC<Props> = ({
   return (
     <div data-testid="chart-footer">
       <TrendAnalysisList trends={trends} />
+      <TrendThresholdLegend />
       <ChartLegend currentValue={currentValue} />
     </div>
   );
