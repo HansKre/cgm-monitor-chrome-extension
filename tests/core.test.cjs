@@ -451,6 +451,71 @@ test("detectGlucoseTrends detects golden screenshot curve resiliently", () => {
   assert.deepEqual(rise.referenceLine.start, rise.start);
 });
 
+// Digitized night curve (T0 = 22:00): small rise after midnight, then a fall, both framed by plateaus.
+const PLATEAU_FRAMED_PAIRS = [
+  [0, 126],
+  [5, 131],
+  [10, 134],
+  [15, 136],
+  [20, 135],
+  [25, 133],
+  [30, 131],
+  [40, 127],
+  [50, 123],
+  [60, 122],
+  [70, 119],
+  [80, 120],
+  [90, 120],
+  [100, 123],
+  [110, 125],
+  [120, 125],
+  [125, 128],
+  [130, 131],
+  [135, 136],
+  [140, 142],
+  [145, 146],
+  [150, 148],
+  [155, 150],
+  [160, 150],
+  [165, 148],
+  [170, 150],
+  [175, 150],
+  [180, 148],
+  [185, 147],
+  [190, 147],
+  [195, 148],
+  [200, 148],
+  [205, 148],
+  [210, 147],
+  [215, 145],
+  [220, 142],
+  [225, 137],
+  [230, 134],
+  [235, 132],
+  [240, 131],
+  [245, 133],
+  [250, 129],
+  [255, 126],
+  [260, 122],
+  [265, 118],
+  [270, 115],
+  [275, 112],
+  [280, 112],
+];
+
+test("detectGlucoseTrends trims plateaus around small swings", () => {
+  const trends = detectGlucoseTrends(seriesAt(PLATEAU_FRAMED_PAIRS));
+  assert.deepEqual(
+    trends.map((t) => t.direction),
+    ["rising", "falling"],
+  );
+  const [rise, fall] = trends;
+  assert.ok(rise.start.time >= T0 + 100 * MIN);
+  assert.ok(rise.end.time <= T0 + 160 * MIN);
+  assert.ok(fall.start.time >= T0 + 195 * MIN);
+  assert.equal(fall.end.time, T0 + 280 * MIN);
+});
+
 test("detectGlucoseTrends ignores micro-dips, omits normal reference, rejects short/flat, and splits gaps", () => {
   const ongoing = detectGlucoseTrends(
     seriesAt([

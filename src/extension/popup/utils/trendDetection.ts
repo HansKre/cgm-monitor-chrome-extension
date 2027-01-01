@@ -8,7 +8,8 @@ const REVERSAL_HYSTERESIS_MG_DL = 10;
 const MIN_DURATION_MIN = 15;
 const MIN_DELTA_MG_DL = 15;
 const MIN_ABS_RATE_PER_MIN = 0.4; // 4 mg/dL per 10 min
-const ELBOW_MIN_SINGLE_RMSE = 5;
+// A single line must miss the swing by this share of its height before plateaus are trimmed.
+const ELBOW_MIN_SINGLE_RMSE_FRACTION = 0.05;
 const ELBOW_MAX_SSE_RATIO = 0.65;
 const ELBOW_LEFT_MIN_MIN = 10;
 const ELBOW_RIGHT_PLATEAU_MIN_MIN = 15;
@@ -344,14 +345,24 @@ const snapToLocalPeak = (
   return best;
 };
 
+// Single-line fit of a swing worth trimming: long enough and bent enough relative to its height,
+// so small swings with plateaus are trimmed as well as large ones.
+const trimCandidateFit = (start: number, end: number, run: ChartPoint[]) => {
+  if (end - start < 4) return null;
+  const single = olsFit(run, start, end);
+  const height = Math.abs(run[end].mgDl - run[start].mgDl);
+  return single && single.rmse >= height * ELBOW_MIN_SINGLE_RMSE_FRACTION
+    ? single
+    : null;
+};
+
 const findLeftTrimmedStart = (
   start: number,
   end: number,
   run: ChartPoint[],
 ): number | null => {
-  if (end - start < 4) return null;
-  const single = olsFit(run, start, end);
-  if (!single || single.rmse < ELBOW_MIN_SINGLE_RMSE) return null;
+  const single = trimCandidateFit(start, end, run);
+  if (!single) return null;
 
   let bestKnot: number | null = null;
   let bestSse = Infinity;
@@ -389,9 +400,8 @@ const findRightTrimmedEnd = (
   end: number,
   run: ChartPoint[],
 ): number | null => {
-  if (end - start < 4) return null;
-  const single = olsFit(run, start, end);
-  if (!single || single.rmse < ELBOW_MIN_SINGLE_RMSE) return null;
+  const single = trimCandidateFit(start, end, run);
+  if (!single) return null;
 
   let bestKnot: number | null = null;
   let bestSse = Infinity;
